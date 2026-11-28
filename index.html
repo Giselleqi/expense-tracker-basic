@@ -65,6 +65,21 @@
   #budgetStatus { margin-left: auto; font-size: 13px; color: var(--muted); text-align: right; }
   #budgetStatus.over { color: var(--over); }
   #budgetBox .hint { margin: 10px 0 0; }
+  .income { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-top: 10px; align-items: end; }
+  .income label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); min-width: 0; }
+  .income label:first-child { grid-column: 1 / -1; }
+  .income input { width: 100%; }
+  #incomeMsg { font-size: 13px; color: var(--over); margin-top: 6px; }
+  #incomeMsg:empty { display: none; }
+  .summary { background: var(--btn); border-radius: 8px; padding: 12px; margin-top: 12px; }
+  #totalUsed { font-weight: 600; }
+  #totalMeter { margin: 8px 0 6px; }
+  #totalLeft.over, #saveAmount.over { color: var(--over); }
+  .summary .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .summary .big { font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+  #budgetBox h3 { font-size: 15px; margin: 18px 0 0; }
+  .budget .detail .share { flex: 1 1 100%; text-align: right; }
+  .budget .detail .share:empty { display: none; }
   .budget { display: grid; grid-template-columns: 140px 1fr; gap: 4px 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
   .budget .name { font-weight: 600; font-size: 14px; }
   .meter { height: 10px; background: var(--track); border-radius: 5px; overflow: hidden; }
@@ -146,8 +161,25 @@
 
 <details id="budgetBox">
   <summary><h2 data-i18n="Monthly budgets">Monthly budgets</h2><span id="budgetStatus"></span></summary>
-  <p class="hint" data-i18n="For the selected month">For the selected month</p>
+  <p class="hint" data-i18n="Spending is for the selected month. Salary and budgets stay the same every month.">Spending is for the selected month. Salary and budgets stay the same every month.</p>
+  <div class="income">
+    <label><span data-i18n="Monthly salary ($)">Monthly salary ($)</span><input type="number" id="salary" min="0" step="0.01" inputmode="decimal" placeholder="none" data-i18n-ph="none"></label>
+    <label><span data-i18n="Total monthly budget ($)">Total monthly budget ($)</span><input type="number" id="totalBudget" min="0" step="0.01" inputmode="decimal" placeholder="none" data-i18n-ph="none"></label>
+    <label><span data-i18n="% of salary">% of salary</span><input type="number" id="totalPct" min="0" step="0.01" inputmode="decimal" placeholder="none" data-i18n-ph="none"></label>
+  </div>
+  <div id="incomeMsg" role="status"></div>
+  <div class="summary">
+    <div id="totalUsed"></div>
+    <div class="meter" id="totalMeter"><div></div></div>
+    <div class="sub" id="totalLeft"></div>
+    <div class="two">
+      <div><div class="sub" data-i18n="Salary spent">Salary spent</div><div class="big" id="salarySpent"></div></div>
+      <div><div class="sub" data-i18n="Left to save">Left to save</div><div class="big" id="saveAmount"></div><div class="sub" id="saveNote"></div></div>
+    </div>
+  </div>
+  <h3 data-i18n="By category">By category</h3>
   <div id="budgets"></div>
+  <p class="hint" id="unassigned"></p>
 </details>
 
 <h2 data-i18n="Expenses">Expenses</h2>
@@ -209,7 +241,17 @@
     'Use default': '恢复默认',
     'Switch to light mode': '切换到浅色模式', 'Switch to dark mode': '切换到深色模式',
     'Dashboard': '总览', 'Month': '月份', 'Spending by category': '各类别支出', 'No spending this month': '本月暂无支出',
-    'Monthly budgets': '每月预算', 'For the selected month': '按所选月份计算', '{n} over budget': '{n} 项超支', 'All within budget': '全部在预算内', 'No budgets set': '尚未设置预算', 'Budget': '预算', 'none': '未设置',
+    'Monthly budgets': '每月预算', 'Spending is for the selected month. Salary and budgets stay the same every month.': '支出按所选月份计算。薪水和预算每个月都相同。',
+    'Monthly salary ($)': '每月薪水 ($)', 'Total monthly budget ($)': '每月总预算 ($)', '% of salary': '占薪水百分比',
+    'Enter 0 or more.': '请输入 0 或以上的数字。', 'Add your salary to use a percentage.': '填写薪水后才能按百分比计算。',
+    '{spent} of {total} used ({p})': '已用 {spent} / {total}（{p}）', '{spent} spent · no total budget set': '已支出 {spent} · 尚未设置总预算',
+    '{amount} left': '剩余 {amount}', '{amount} over budget': '超支 {amount}', '{p} used': '已用 {p}',
+    'Salary spent': '薪水已花费', 'Left to save': '可储蓄', '{p} of salary': '占薪水 {p}', 'Add your salary': '请填写薪水',
+    'By category': '按类别', '{share} of total · {used} used': '占总预算 {share} · 已用 {used}',
+    '{amount} of the total is not given to a category yet': '总预算中还有 {amount} 未分配到类别',
+    'The whole total is given to categories': '总预算已全部分配到类别',
+    'Category budgets are {amount} more than the total': '各类别预算合计超出总预算 {amount}',
+    ', plus salary details': '，以及薪水资料', 'Salary and total budget restored.': '已恢复薪水和总预算。', '{n} over budget': '{n} 项超支', 'All within budget': '全部在预算内', 'No budgets set': '尚未设置预算', 'Budget': '预算', 'none': '未设置',
     '{c} monthly budget': '{c}每月预算',
     '{spent} of {budget} · {amount} over': '已用 {spent} / {budget} · 超支 {amount}',
     '{spent} of {budget} · {amount} left': '已用 {spent} / {budget} · 剩余 {amount}',
@@ -314,10 +356,22 @@
     x.note = x.note || ''; x.receipt = x.receipt || '';
   });
 
+  // salary and total budget apply to every month; pct, when set, makes the total follow the salary
+  function cleanIncome(o) {
+    var out = {};
+    ['salary', 'total', 'pct'].forEach(function (k) { var v = o ? +o[k] : 0; if (v > 0 && isFinite(v)) out[k] = v; });
+    if (out.pct) delete out.total;
+    return out;
+  }
+  var income = {};
+  try { income = cleanIncome(JSON.parse(localStorage.getItem('basic_income'))); } catch (e) {}
+  function budgetTotal() { return income.pct ? Math.round((income.salary || 0) * income.pct) / 100 : income.total || 0; }
+
   function saveAll() {
     try {
       localStorage.setItem('basic_expenses', JSON.stringify(expenses));
       localStorage.setItem('basic_budgets', JSON.stringify(budgets));
+      localStorage.setItem('basic_income', JSON.stringify(income));
       return true;
     } catch (e) { return false; }
   }
@@ -636,12 +690,19 @@
     });
     lines.push('', 'BUDGETS');
     CATEGORIES.forEach(function (c) { if (budgets[c] > 0) lines.push(c + ', ' + budgets[c]); });
+    if (Object.keys(income).length) {
+      lines.push('', 'INCOME');
+      if (income.salary) lines.push('salary, ' + income.salary);
+      if (income.total) lines.push('total, ' + income.total);
+      if (income.pct) lines.push('percent, ' + income.pct);
+    }
     lines.push('', 'END OF BACKUP');
     return lines.join('\n');
   }
   function backupSummary() {
     var b = Object.keys(budgets).length;
-    return nExpenses(expenses.length) + (uiLang === 'zh' ? '、' : ' and ') + nBudgets(b);
+    return nExpenses(expenses.length) + (uiLang === 'zh' ? '、' : ' and ') + nBudgets(b) +
+      (Object.keys(income).length ? tr(', plus salary details') : '');
   }
   $('copyNote').onclick = function () {
     var text = backupText();
@@ -661,7 +722,7 @@
     };
   }
   $('saveFile').onclick = function () {
-    var blob = new Blob([JSON.stringify({ app: 'expense-tracker', version: 1, expenses: expenses, budgets: budgets, icons: customIcons })], { type: 'application/json' });
+    var blob = new Blob([JSON.stringify({ app: 'expense-tracker', version: 1, expenses: expenses, budgets: budgets, income: income, icons: customIcons })], { type: 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = 'expense-backup-' + todayStr() + '.json';
     document.body.appendChild(a); a.click(); a.remove();
@@ -687,18 +748,21 @@
     };
   }
   function parseNote(text) {
-    var out = { expenses: [], budgets: {}, bad: [], ended: false, found: false }, section = '';
+    var out = { expenses: [], budgets: {}, income: {}, bad: [], ended: false, found: false }, section = '';
     text.split(/\r?\n/).forEach(function (raw) {
       var line = raw.replace(/ /g, ' ').trim();
       if (!line) return;
       var u = line.toUpperCase();
-      if (u === 'EXPENSES' || u === 'BUDGETS') { section = u; out.found = true; return; }
+      if (u === 'EXPENSES' || u === 'BUDGETS' || u === 'INCOME') { section = u; out.found = true; return; }
       if (u === 'END OF BACKUP') { section = ''; out.ended = true; return; }
       if (!section || /^date\s*,/i.test(line)) return;
       var p = line.split(',');
       if (section === 'EXPENSES') {
         var x = p.length >= 4 && cleanExpense(p[0], p[1], p[2], p[3], p.slice(4).join(',').trim());
         if (x) out.expenses.push(x); else out.bad.push(line);
+      } else if (section === 'INCOME') {
+        var key = pick(['salary', 'total', 'percent'], p[0]), n = parseFloat(p[1]);
+        if (p.length === 2 && key && n > 0) out.income[key === 'percent' ? 'pct' : key] = n; else out.bad.push(line);
       } else {
         var c = pick(CATEGORIES, p[0]), v = parseFloat(p[1]);
         if (p.length === 2 && c && v > 0) out.budgets[c] = v; else out.bad.push(line);
@@ -708,8 +772,8 @@
   }
   function keyOf(x) { return [x.date, x.category, x.method, x.amount.toFixed(2), x.note].join('|'); }
   // adds what is missing; never overwrites or duplicates what is already here
-  function mergeBackup(incoming, newBudgets) {
-    var before = expenses.slice(), oldBudgets = JSON.stringify(budgets);
+  function mergeBackup(incoming, newBudgets, newIncome) {
+    var before = expenses.slice(), oldBudgets = JSON.stringify(budgets), oldIncome = JSON.stringify(income);
     var unmatched = expenses.slice(), added = 0, receipts = 0, budgetCount = 0;
     incoming.forEach(function (x) {
       var i = -1;
@@ -722,29 +786,35 @@
       }
     });
     Object.keys(newBudgets).forEach(function (c) { if (!(budgets[c] > 0)) { budgets[c] = newBudgets[c]; budgetCount++; } });
+    if (newIncome.salary && !income.salary) income.salary = newIncome.salary;
+    if (!income.total && !income.pct) {
+      if (newIncome.pct) income.pct = newIncome.pct; else if (newIncome.total) income.total = newIncome.total;
+    }
+    var gotIncome = JSON.stringify(income) !== oldIncome;
     if (!saveAll()) {
-      expenses = before; budgets = JSON.parse(oldBudgets);
+      expenses = before; budgets = JSON.parse(oldBudgets); income = JSON.parse(oldIncome);
       return function () { return tr('Could not restore — browser storage is full or blocked.'); };
     }
     render();
     var already = incoming.length - added;
     return function () {
+      var extra = gotIncome ? '\n' + tr('Salary and total budget restored.') : '';
       if (uiLang === 'zh') {
         return '已恢复 ' + nExpenses(added) + '、' + nBudgets(budgetCount) +
-          (receipts ? '，并重新附上 ' + receipts + ' 张收据' : '') + '。' + already + ' 笔已存在。';
+          (receipts ? '，并重新附上 ' + receipts + ' 张收据' : '') + '。' + already + ' 笔已存在。' + extra;
       }
       return 'Restored ' + nExpenses(added) + ' and ' + nBudgets(budgetCount) +
         (receipts ? ', and re-attached ' + counted(receipts, 'receipt', 'receipts') : '') +
-        '. ' + already + ' already here.';
+        '. ' + already + ' already here.' + extra;
     };
   }
   $('restoreNote').onclick = function () {
     var r = parseNote($('noteBox').value);
-    if (!r.found || (!r.expenses.length && !Object.keys(r.budgets).length)) {
+    if (!r.found || (!r.expenses.length && !Object.keys(r.budgets).length && !Object.keys(r.income).length)) {
       noteText('No backup found in that text. Copy the whole note, starting at "EXPENSE BACKUP", and paste it here.');
       return;
     }
-    var result = mergeBackup(r.expenses, r.budgets), bad = r.bad;
+    var result = mergeBackup(r.expenses, r.budgets, cleanIncome(r.income)), bad = r.bad;
     note(function () {
       var msg = result();
       if (!r.ended) msg += '\n' + tr('The note looks cut off: "END OF BACKUP" is missing.');
@@ -774,7 +844,7 @@
       });
       var b = {};
       CATEGORIES.forEach(function (c) { var v = data.budgets && data.budgets[c]; if (v > 0) b[c] = +v; });
-      var result = mergeBackup(list, b);
+      var result = mergeBackup(list, b, cleanIncome(data.income));
       CATEGORIES.forEach(function (c) { // restore emoji choices not already set here
         var v = data.icons && data.icons[c];
         if (!customIcons[c] && EMOJIS.indexOf(v) >= 0) setIcon(c, v);
@@ -823,6 +893,7 @@
 
   // ---- rendering ----
   var SVGNS = 'http://www.w3.org/2000/svg';
+  var monthByCat = {}; // spending per category in the selected month
   function renderDashboard() {
     var m = $('month').value;
     var inMonth = expenses.filter(function (x) { return x.date.slice(0, 7) === m; });
@@ -872,9 +943,10 @@
     }
 
     // budgets
+    monthByCat = byCat;
     var box = $('budgets');
     // keep focus/typing in a budget field intact: only rebuild when not editing one
-    if (document.activeElement && document.activeElement.className === 'bin') { updateMeters(byCat); return; }
+    if (document.activeElement && document.activeElement.className === 'bin') { updateMeters(); return; }
     box.textContent = '';
     CATEGORIES.forEach(function (c) {
       var row = document.createElement('div'); row.className = 'budget'; row.dataset.cat = c;
@@ -890,22 +962,74 @@
         var v = parseFloat(inp.value);
         if (v > 0) budgets[c] = v; else delete budgets[c];
         if (!saveAll()) say('Could not save budgets — browser storage is blocked.');
-        updateMeters(byCat);
+        updateMeters();
       };
       var status = document.createElement('span'); status.className = 'status';
-      detail.appendChild(lab); detail.appendChild(inp); detail.appendChild(status);
+      var share = document.createElement('span'); share.className = 'share';
+      detail.appendChild(lab); detail.appendChild(inp); detail.appendChild(status); detail.appendChild(share);
       row.appendChild(name); row.appendChild(meter); row.appendChild(detail);
       box.appendChild(row);
     });
-    updateMeters(byCat);
+    updateMeters();
   }
-  function updateMeters(byCat) {
+  function percent(part, whole) { return whole > 0 ? Math.round(part / whole * 100) + '%' : '—'; }
+  // salary, total budget and what is left; `typing` is the field being edited, which is never rewritten
+  function renderMoney(typing) {
+    var spent = sum(CATEGORIES.map(function (c) { return { amount: monthByCat[c] }; }));
+    var total = budgetTotal(), pay = income.salary || 0;
+    [['salary', pay || ''], ['totalBudget', total || ''],
+     ['totalPct', income.pct || (pay && total ? Math.round(total / pay * 100) : '')]].forEach(function (f) {
+      if ($(f[0]) !== typing) $(f[0]).value = f[1];
+    });
+    $('incomeMsg').textContent = income.pct && !pay ? tr('Add your salary to use a percentage.') : '';
+
+    var gap = Math.round((spent - total) * 100) / 100, over = total > 0 && gap > 0;
+    $('totalUsed').textContent = total
+      ? tr('{spent} of {total} used ({p})', { spent: money.format(spent), total: money.format(total), p: percent(spent, total) })
+      : tr('{spent} spent · no total budget set', { spent: money.format(spent) });
+    $('totalMeter').hidden = !total;
+    $('totalMeter').classList.toggle('over', over);
+    $('totalMeter').firstElementChild.style.width = (total ? Math.min(100, spent / total * 100) : 0) + '%';
+    $('totalLeft').textContent = total ? tr(over ? '{amount} over budget' : '{amount} left', { amount: money.format(Math.abs(gap)) }) : '';
+    $('totalLeft').classList.toggle('over', over);
+
+    var save = Math.round((pay - spent) * 100) / 100;
+    $('salarySpent').textContent = percent(spent, pay);
+    $('saveAmount').textContent = pay ? money.format(save) : '—';
+    $('saveAmount').classList.toggle('over', pay > 0 && save < 0);
+    $('saveNote').textContent = pay ? tr('{p} of salary', { p: percent(save, pay) }) : tr('Add your salary');
+
+    var given = sum(CATEGORIES.map(function (c) { return { amount: budgets[c] || 0 }; }));
+    var free = Math.round((total - given) * 100) / 100;
+    $('unassigned').textContent = !total ? '' : free === 0 ? tr('The whole total is given to categories')
+      : tr(free > 0 ? '{amount} of the total is not given to a category yet' : 'Category budgets are {amount} more than the total',
+           { amount: money.format(Math.abs(free)) });
+    return { total: total, gap: gap, spent: spent };
+  }
+  ['salary', 'totalBudget', 'totalPct'].forEach(function (id) {
+    $(id).oninput = function () {
+      var v = parseFloat($(id).value), ok = v > 0 && isFinite(v);
+      if (v < 0) { $('incomeMsg').textContent = tr('Enter 0 or more.'); return; }
+      if (id === 'salary') { if (ok) income.salary = v; else delete income.salary; }
+      else { // the total is set either as an amount or as a percentage of salary
+        delete income.total; delete income.pct;
+        if (ok) income[id === 'totalPct' ? 'pct' : 'total'] = v;
+      }
+      var saved = saveAll();
+      updateMeters($(id));
+      if (!saved) say('Could not save budgets — browser storage is blocked.');
+    };
+  });
+  function updateMeters(typing) {
+    var byCat = monthByCat, month = renderMoney(typing);
     Array.prototype.forEach.call($('budgets').children, function (row) {
       var c = row.dataset.cat, spent = byCat[c], b = budgets[c] || 0;
       var meter = row.querySelector('.meter'), detail = row.querySelector('.detail'), status = row.querySelector('.status');
       var over = b > 0 && spent > b;
       meter.classList.toggle('over', over); detail.classList.toggle('over', over);
       meter.firstChild.style.width = (b > 0 ? Math.min(100, spent / b * 100) : 0) + '%';
+      row.querySelector('.share').textContent = b > 0 && month.total
+        ? tr('{share} of total · {used} used', { share: percent(b, month.total), used: percent(spent, b) }) : '';
       status.textContent = b > 0
         ? tr(over ? '{spent} of {budget} · {amount} over' : '{spent} of {budget} · {amount} left',
              { spent: money.format(spent), budget: money.format(b), amount: money.format(Math.abs(spent - b)) })
@@ -914,8 +1038,12 @@
     // shown on the closed section, so an overspend is never hidden
     var set = CATEGORIES.filter(function (c) { return budgets[c] > 0; });
     var overs = set.filter(function (c) { return byCat[c] > budgets[c]; }).length;
-    $('budgetStatus').textContent = overs ? tr('{n} over budget', { n: overs }) : tr(set.length ? 'All within budget' : 'No budgets set');
-    $('budgetStatus').classList.toggle('over', overs > 0);
+    var totalOver = month.total > 0 && month.gap > 0;
+    $('budgetStatus').textContent = totalOver ? tr('{amount} over budget', { amount: money.format(month.gap) })
+      : overs ? tr('{n} over budget', { n: overs })
+      : month.total ? tr('{p} used', { p: percent(month.spent, month.total) })
+      : tr(set.length ? 'All within budget' : 'No budgets set');
+    $('budgetStatus').classList.toggle('over', totalOver || overs > 0);
     updateInsight(byCat);
   }
 
