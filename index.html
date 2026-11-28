@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expense Tracker</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #fcfaf4; --fg: #111111; --muted: #6b655a; --faint: #a39b8b; --title: #000000;
+    --border: #e6dfcd; --field: #ffffff; --btn: #f4efe1; --over: #cc0000; --ok: #1a8f4c; --track: #e3dac3;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #1b1b1f; --fg: #eeeeee; --muted: #a0a0a8; --faint: #666670; --title: #eeeeee;
+    --border: #3a3a42; --field: #26262c; --btn: #33333b; --over: #ff6b6b; --ok: #4cc58a; --track: #33333b;
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font-family: 'Avenir Next', Avenir, 'Segoe UI', system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; }
+  h1 { text-align: center; color: var(--title); font-size: 34px; font-weight: 500; letter-spacing: .02em; }
+  h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); margin: 32px 0 10px; }
+  .bar { text-align: right; }
+  input, select, button { background: var(--field); color: var(--fg); border: 1px solid var(--border); border-radius: 4px; font: inherit; }
+  button { background: var(--btn); padding: 8px 12px; cursor: pointer; }
+  input, select { padding: 8px; font-size: 16px; min-width: 0; }
+  #theme { font-size: 18px; padding: 4px 8px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row > * { flex: 1 1 130px; }
+  .row > button { flex: 0 0 auto; }
+  label.file { flex: 1 1 100%; font-size: 14px; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  label.file input { flex: 1; padding: 4px; font-size: 14px; }
+  #msg { color: var(--over); font-size: 14px; min-height: 18px; margin: 6px 0 0; }
+
+  /* dashboard */
+  .stats { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .total { font-size: 32px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 14px; }
+  .chartwrap { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; justify-content: center; margin-top: 12px; }
+  svg.donut { width: 160px; height: 160px; flex: none; }
+  .legend { list-style: none; padding: 0; margin: 0; font-size: 14px; flex: 1 1 180px; }
+  .legend li { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
+  .legend .sw { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .legend .amt { margin-left: auto; color: var(--muted); white-space: nowrap; }
+
+  /* budgets */
+  .budget { display: grid; grid-template-columns: 140px 1fr; gap: 4px 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .budget .name { font-weight: 600; font-size: 14px; }
+  .meter { height: 10px; background: var(--track); border-radius: 5px; overflow: hidden; }
+  .meter > div { height: 100%; background: var(--ok); }
+  .meter.over > div { background: var(--over); }
+  .budget .detail { grid-column: 2; display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+  .budget .detail.over { color: var(--over); }
+  .budget input { width: 90px; padding: 4px 6px; font-size: 14px; }
+  .budget .detail .status { margin-left: auto; }
+
+  /* list */
+  ul.items { list-style: none; padding: 0; margin: 12px 0 0; }
+  ul.items li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .items .main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .items .line1 { overflow-wrap: anywhere; }
+  .items .meta { font-size: 13px; color: var(--muted); }
+  .items .amount { font-weight: 600; white-space: nowrap; }
+  .items .actions { display: flex; gap: 6px; flex: none; }
+  .items .actions button { padding: 4px 8px; font-size: 14px; }
+  .thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); cursor: pointer; flex: none; }
+  .empty { color: var(--faint); text-align: center; padding: 16px 0; }
+  .filtertotal { font-size: 14px; color: var(--muted); margin-top: 8px; }
+  dialog { background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 8px; max-width: 94vw; padding: 12px; }
+  dialog img { max-width: 100%; max-height: 75vh; display: block; margin: 0 auto 8px; }
+  dialog::backdrop { background: rgba(0,0,0,.5); }
+  .hint { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+  #form .hint { flex: 1 1 100%; margin: 0; }
+  textarea { width: 100%; background: var(--field); color: var(--fg); border: 1px solid var(--border); border-radius: 4px; padding: 8px; font: 14px ui-monospace, Menlo, monospace; margin-bottom: 8px; }
+  #backupMsg { margin-top: 8px; white-space: pre-line; }
+</style>
+</head>
+<body>
+<div class="bar"><button type="button" id="theme"></button></div>
+<h1>Expense Tracker</h1>
+
+<h2 id="formTitle">Log an expense</h2>
+<form id="form" class="row">
+  <input type="number" id="amount" placeholder="Amount" min="0.01" step="0.01" required inputmode="decimal" title="Amount">
+  <input type="date" id="date" required title="Date">
+  <select id="category" title="Category"></select>
+  <select id="method" title="Payment method"></select>
+  <input type="text" id="note" placeholder="Note (optional)" autocomplete="off" style="flex: 1 1 100%">
+  <label class="file">Receipt (optional)
+    <input type="file" id="receipt" accept="image/*">
+    <span id="keepWrap" hidden><label><input type="checkbox" id="removeReceipt"> Remove current receipt</label></span>
+  </label>
+  <div id="ocr" class="hint" role="status">Add a receipt photo and the details are filled in for you to check.</div>
+  <button type="submit" id="submit">Add</button>
+  <button type="button" id="cancel" hidden>Cancel</button>
+</form>
+<div id="msg" role="alert"></div>
+
+<h2>Dashboard</h2>
+<div class="stats">
+  <input type="month" id="month" title="Month" style="flex: none">
+  <div>
+    <div class="total" id="monthTotal">$0.00</div>
+    <div class="sub" id="monthSub"></div>
+  </div>
+</div>
+<div class="chartwrap">
+  <svg class="donut" id="donut" viewBox="0 0 42 42" role="img" aria-label="Spending by category"></svg>
+  <ul class="legend" id="legend"></ul>
+</div>
+
+<h2>Monthly budgets <span style="text-transform:none;letter-spacing:0">(for the selected month)</span></h2>
+<div id="budgets"></div>
+
+<h2>Expenses</h2>
+<div class="row">
+  <input type="date" id="from" title="From date">
+  <input type="date" id="to" title="To date">
+  <select id="filterCat" title="Category filter"></select>
+  <button type="button" id="clear">Clear</button>
+  <button type="button" id="export">Export CSV</button>
+</div>
+<div class="filtertotal" id="filterTotal"></div>
+<ul class="items" id="list"></ul>
+
+<h2>Backup</h2>
+<p class="hint">Your expenses stay in this browser. Save a copy so you can get them back if the browser is cleared or you change phones.</p>
+<div class="row">
+  <button type="button" id="copyNote">Copy to notes</button>
+  <button type="button" id="shareNote" hidden>Share</button>
+  <button type="button" id="saveFile">Download file with receipts</button>
+</div>
+<h2>Restore</h2>
+<textarea id="noteBox" rows="5" placeholder="Paste your saved note here" aria-label="Saved note"></textarea>
+<div class="row">
+  <button type="button" id="restoreNote">Restore my expenses</button>
+  <button type="button" id="restoreFileBtn">Restore from backup file</button>
+  <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+</div>
+<div class="hint" id="backupMsg" role="status"></div>
+
+<dialog id="viewer">
+  <img id="viewerImg" alt="Receipt">
+  <form method="dialog" style="text-align:center"><button>Close</button></form>
+</dialog>
+
+<script>
+  var CATEGORIES = ['Food', 'Transport', 'Housing', 'Utilities', 'Shopping', 'Health', 'Entertainment', 'Other'];
+  var COLORS = ['#e8590c', '#1c7ed6', '#7048e8', '#0ca678', '#d6336c', '#f59f00', '#15aabf', '#868e96'];
+  var ICONS = { Food: '🍽️', Transport: '🚗', Housing: '🏠', Utilities: '💡', Shopping: '🛍️', Health: '💊', Entertainment: '🎬', Other: '📦' };
+  // display only: stored data, option values and the CSV keep the plain name
+  function withIcon(c) { return ICONS[c] ? ICONS[c] + ' ' + c : c; }
+  var METHODS = ['Cash', 'Credit card', 'Debit card', 'Bank transfer', 'Mobile pay'];
+  var MAX_RECEIPT_PX = 1000;
+
+  function $(id) { return document.getElementById(id); }
+  var money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+  // ---- theme (shares the 'theme' key with the to-do app) ----
+  var theme = null;
+  try { theme = localStorage.getItem('theme'); } catch (e) {}
+  if (theme !== 'light' && theme !== 'dark') {
+    theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function applyTheme() {
+    document.documentElement.setAttribute('data-theme', theme);
+    $('theme').textContent = theme === 'dark' ? '☀️' : '🌙';
+    var label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+    $('theme').title = label;
+    $('theme').setAttribute('aria-label', label);
+  }
+  $('theme').onclick = function () {
+    theme = theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('theme', theme); } catch (e) {}
+    applyTheme();
+  };
+  applyTheme();
+
+  // ---- data ----
+  // expenses: [{id, amount, date 'YYYY-MM-DD', category, method, note, receipt (data URL or '')}]
+  // budgets: {category: monthly amount}
+  var expenses = [], budgets = {};
+  try { expenses = JSON.parse(localStorage.getItem('basic_expenses')) || []; } catch (e) {}
+  try { budgets = JSON.parse(localStorage.getItem('basic_budgets')) || {}; } catch (e) {}
+  expenses.forEach(function (x) {
+    if (CATEGORIES.indexOf(x.category) < 0) x.category = 'Other';
+    x.note = x.note || ''; x.receipt = x.receipt || '';
+  });
+
+  function saveAll() {
+    try {
+      localStorage.setItem('basic_expenses', JSON.stringify(expenses));
+      localStorage.setItem('basic_budgets', JSON.stringify(budgets));
+      return true;
+    } catch (e) { return false; }
+  }
+  function say(t) { $('msg').textContent = t || ''; }
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function todayStr() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function sum(list) { return Math.round(list.reduce(function (s, x) { return s + Math.round(x.amount * 100); }, 0)) / 100; }
+
+  function fillSelect(sel, items, allLabel) {
+    if (allLabel) { var a = document.createElement('option'); a.value = ''; a.textContent = allLabel; sel.appendChild(a); }
+    items.forEach(function (c) { var o = document.createElement('option'); o.value = c; o.textContent = withIcon(c); sel.appendChild(o); });
+  }
+  fillSelect($('category'), CATEGORIES);
+  fillSelect($('method'), METHODS);
+  fillSelect($('filterCat'), CATEGORIES, 'All categories');
+  $('date').value = todayStr();
+  $('month').value = todayStr().slice(0, 7);
+
+  // ---- receipt: downscale to a JPEG data URL so localStorage doesn't fill up ----
+  function readReceipt(file, cb) {
+    var fr = new FileReader();
+    fr.onerror = function () { cb(null); };
+    fr.onload = function () {
+      var img = new Image();
+      img.onerror = function () { cb(null); };
+      img.onload = function () {
+        var s = Math.min(1, MAX_RECEIPT_PX / Math.max(img.width, img.height));
+        var c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        var g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(img, 0, 0, c.width, c.height);
+        cb(c.toDataURL('image/jpeg', 0.7));
+      };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  }
+
+  // ---- form ----
+  var editingId = null;
+  function resetForm() {
+    editingId = null;
+    $('form').reset();
+    $('date').value = todayStr();
+    $('submit').textContent = 'Add';
+    $('formTitle').textContent = 'Log an expense';
+    $('cancel').hidden = true; $('keepWrap').hidden = true;
+    stopReading();
+  }
+  $('cancel').onclick = function () { resetForm(); say(''); };
+
+  $('form').onsubmit = function (ev) {
+    ev.preventDefault();
+    say('');
+    var amount = Math.round(parseFloat($('amount').value) * 100) / 100;
+    if (!(amount > 0)) { say('Enter an amount greater than 0.'); return; }
+    var existing = editingId && expenses.filter(function (x) { return x.id === editingId; })[0];
+    var file = $('receipt').files[0];
+    if (file && file.type.indexOf('image/') !== 0) { say('Receipt must be an image file.'); return; }
+
+    function commit(receipt) {
+      var rec = {
+        id: existing ? existing.id : Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+        amount: amount, date: $('date').value, category: $('category').value,
+        method: $('method').value, note: $('note').value.trim(), receipt: receipt
+      };
+      var backup = expenses.slice();
+      if (existing) expenses[expenses.indexOf(existing)] = rec; else expenses.push(rec);
+      if (!saveAll()) {
+        expenses = backup;
+        say('Could not save — browser storage is full or blocked. Try a smaller receipt image.');
+        return;
+      }
+      resetForm(); render();
+    }
+    if (file) {
+      readReceipt(file, function (url) {
+        if (!url) say('Could not read that image.'); else commit(url);
+      });
+    } else {
+      commit(existing && !$('removeReceipt').checked ? existing.receipt : '');
+    }
+  };
+
+  function startEdit(x) {
+    stopReading();
+    touched = {};
+    editingId = x.id;
+    $('amount').value = x.amount; $('date').value = x.date; $('category').value = x.category;
+    $('method').value = x.method; $('note').value = x.note; $('receipt').value = '';
+    $('removeReceipt').checked = false;
+    $('keepWrap').hidden = !x.receipt;
+    $('submit').textContent = 'Save'; $('cancel').hidden = false;
+    $('formTitle').textContent = 'Edit expense';
+    $('form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('amount').focus();
+  }
+
+  // ---- receipt reading (OCR runs in this browser; the photo is not uploaded) ----
+  var OCR_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+  var OCR_HINT = $('ocr').textContent;
+  var readToken = 0;   // bumping this makes any read in progress irrelevant
+  var touched = {};    // fields the user set themselves are never overwritten
+  var ocrLoading = null;
+  ['amount', 'date', 'category', 'method', 'note'].forEach(function (id) {
+    $(id).addEventListener('input', function () { touched[id] = true; });
+    $(id).addEventListener('change', function () { touched[id] = true; });
+  });
+  function stopReading() { readToken++; touched = {}; $('ocr').textContent = OCR_HINT; }
+
+  function loadOcr() {
+    if (window.Tesseract) return Promise.resolve();
+    if (!ocrLoading) ocrLoading = new Promise(function (ok, no) {
+      var s = document.createElement('script');
+      s.src = OCR_SRC; s.onload = ok;
+      s.onerror = function () { ocrLoading = null; s.remove(); no(new Error('load')); };
+      document.head.appendChild(s);
+    });
+    return ocrLoading;
+  }
+  function ocrImage(file) {
+    return new Promise(function (ok, no) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onerror = function () { URL.revokeObjectURL(url); no(new Error('image')); };
+      img.onload = function () {
+        var s = Math.min(2, 1800 / Math.max(img.width, img.height));
+        var c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        var g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); ok(c);
+      };
+      img.src = url;
+    });
+  }
+
+  function validDate(y, m, d) {
+    var t = new Date(y, m - 1, d);
+    if (t.getFullYear() !== y || t.getMonth() !== m - 1 || t.getDate() !== d) return null;
+    var s = y + '-' + pad(m) + '-' + pad(d);
+    return y >= 2000 && s <= todayStr() ? s : null; // receipts aren't from the future
+  }
+  function dayFirst() {
+    var parts = new Intl.DateTimeFormat().formatToParts(new Date(2000, 10, 22)).map(function (p) { return p.type; });
+    return parts.indexOf('day') < parts.indexOf('month');
+  }
+  function findDate(text) {
+    var names = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec', m, d;
+    function mon(s) { return names.split('|').indexOf(s.slice(0, 3).toLowerCase()) + 1; }
+    if ((m = /\b(20\d\d)[-\/.](\d{1,2})[-\/.](\d{1,2})\b/.exec(text)) && (d = validDate(+m[1], +m[2], +m[3]))) return d;
+    if ((m = new RegExp('\\b(\\d{1,2})[ -]?(' + names + ')[a-z]*[ ,.-]*(20\\d\\d|\\d\\d)\\b', 'i').exec(text)) &&
+        (d = validDate(m[3].length === 2 ? 2000 + +m[3] : +m[3], mon(m[2]), +m[1]))) return d;
+    if ((m = new RegExp('\\b(' + names + ')[a-z]*[ .]*(\\d{1,2})[ ,]+(20\\d\\d)\\b', 'i').exec(text)) &&
+        (d = validDate(+m[3], mon(m[1]), +m[2]))) return d;
+    if ((m = /\b(\d{1,2})[-\/.](\d{1,2})[-\/.](20\d\d|\d\d)\b/.exec(text))) {
+      var a = +m[1], b = +m[2], y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
+      var df = a > 12 ? true : b > 12 ? false : dayFirst();
+      return validDate(y, df ? b : a, df ? a : b) || validDate(y, df ? a : b, df ? b : a);
+    }
+    return null;
+  }
+  function amountsIn(line) {
+    line = line.replace(/(\d) ?([.,]) ?(\d\d)(?!\d)/g, '$1$2$3');
+    var re = /\d{1,3}(?:,\d{3})+\.\d\d|\d+[.,]\d\d/g, m, out = [];
+    while ((m = re.exec(line))) {
+      var before = line.charAt(m.index - 1), after = line.slice(m.index + m[0].length);
+      if (/[\d.\/]/.test(before) || /^(\d|[.\/-]\d|\s?%)/.test(after)) continue; // part of a date, code or percentage
+      var s = /\.\d\d$/.test(m[0]) ? m[0].replace(/,/g, '') : m[0].replace(',', '.');
+      var v = parseFloat(s);
+      if (v > 0 && v < 1000000) out.push(v);
+    }
+    return out;
+  }
+  function findAmount(lines) {
+    var skip = /sub\s*-?\s*total|total\s*(qty|quantity|items?|savings?|discount|gst|tax|vat)\b|change|tendered|^\s*(gst|tax|vat|cash)\b/i;
+    var tiers = [/grand\s*total|amount\s*due|total\s*due|total\s*payable|net\s*total|\bnett\b/i, /\btotal\b/i];
+    for (var t = 0; t < tiers.length; t++) {
+      for (var i = lines.length - 1; i >= 0; i--) {
+        if (!tiers[t].test(lines[i]) || skip.test(lines[i])) continue;
+        var a = amountsIn(lines[i]);
+        if (!a.length && lines[i + 1] && !skip.test(lines[i + 1])) a = amountsIn(lines[i + 1]);
+        if (a.length) return a[a.length - 1];
+      }
+    }
+    var all = [];
+    lines.forEach(function (l) { if (!skip.test(l)) all = all.concat(amountsIn(l)); });
+    return all.length ? Math.max.apply(null, all) : null;
+  }
+  function firstMatch(rules, text) {
+    for (var i = 0; i < rules.length; i++) if (rules[i][1].test(text)) return rules[i][0];
+    return null;
+  }
+  function parseReceipt(text) {
+    var lines = text.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    var shop = lines.slice(0, 6).filter(function (l) {
+      var letters = (l.match(/[A-Za-z]/g) || []).length;
+      return letters >= 3 && letters / l.length > 0.5 && !/receipt|invoice|welcome|thank you/i.test(l);
+    })[0];
+    return {
+      amount: findAmount(lines),
+      date: findDate(text),
+      category: firstMatch([
+        ['Donation', /\b(donation|charity|foundation)\b/i],
+        ['Health', /\b(pharmacy|clinic|hospital|medical|dental|guardian|watsons)\b/i],
+        ['Transport', /\b(taxi|grab ?car|uber|petrol|diesel|fuel|shell|esso|caltex|parking|metro|mrt)\b/i],
+        ['Utilities', /\b(electricity|water bill|internet|broadband|telecom|mobile plan)\b/i],
+        ['Entertainment', /\b(cinemas?|movie|karaoke|theatre|golden village)\b/i],
+        ['Food', /\b(restaurant|cafe|café|coffee|bakery|food|kitchen|pizza|burger|noodle|rice|grocer\w*|supermarket|minimart|fairprice|ntuc|starbucks|mcdonald\w*)\b/i],
+        ['Shopping', /\b(fashion|apparel|clothing|uniqlo|ikea|department store|boutique)\b/i]
+      ], text),
+      method: firstMatch([
+        ['Mobile pay', /\b(pay ?now|apple ?pay|google ?pay|grab ?pay|e-?wallet)\b/i],
+        ['Debit card', /\b(debit|nets|eftpos)\b/i],
+        ['Credit card', /\b(visa|master ?card|amex|credit)\b/i],
+        ['Bank transfer', /\b(bank transfer|giro)\b/i],
+        ['Cash', /\bcash\b/i]
+      ], text),
+      note: shop ? shop.slice(0, 60) : null
+    };
+  }
+  function fillFromReceipt(found) {
+    var filled = [];
+    [['amount', 'amount'], ['date', 'date'], ['category', 'category'], ['method', 'payment method'], ['note', 'note']].forEach(function (f) {
+      var id = f[0], v = found[id];
+      if (v === null || touched[id]) return;
+      $(id).value = id === 'amount' ? v.toFixed(2) : v;
+      filled.push(f[1]);
+    });
+    return filled;
+  }
+  $('receipt').onchange = function () {
+    var file = $('receipt').files[0], token = ++readToken;
+    if (!file || file.type.indexOf('image/') !== 0) { $('ocr').textContent = OCR_HINT; return; }
+    if (editingId) { $('ocr').textContent = 'Receipt will be attached. Your saved details are unchanged.'; return; }
+    function status(t) { if (token === readToken) $('ocr').textContent = t; }
+    var worker = null;
+    status('Reading receipt… (the first time can take a little while)');
+    loadOcr().then(function () {
+      return Tesseract.createWorker('eng', 1, { logger: function (m) {
+        if (m.status === 'recognizing text') status('Reading receipt… ' + Math.round(m.progress * 100) + '%');
+      } });
+    }).then(function (w) {
+      worker = w;
+      return ocrImage(file);
+    }).then(function (canvas) {
+      return worker.recognize(canvas);
+    }).then(function (res) {
+      worker.terminate();
+      if (token !== readToken) return;
+      var filled = fillFromReceipt(parseReceipt(res.data.text));
+      status(filled.length
+        ? 'Filled in ' + filled.join(', ') + ' from the receipt. Please check them, then press Add.'
+        : 'Could not find any details on this receipt. Please type them in.');
+    }).catch(function () {
+      if (worker) worker.terminate();
+      status('Could not read the receipt (check your internet connection). You can still type the details; the photo will be attached.');
+    });
+  };
+
+  // ---- backup and restore ----
+  function note(t) { $('backupMsg').textContent = t; }
+  function backupText() {
+    var lines = ['EXPENSE BACKUP ' + todayStr(), '', 'EXPENSES', 'date, category, payment, amount, note'];
+    expenses.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (x) {
+      lines.push([x.date, x.category, x.method, x.amount.toFixed(2), x.note.replace(/[\r\n]+/g, ' ')].join(', '));
+    });
+    lines.push('', 'BUDGETS');
+    CATEGORIES.forEach(function (c) { if (budgets[c] > 0) lines.push(c + ', ' + budgets[c]); });
+    lines.push('', 'END OF BACKUP');
+    return lines.join('\n');
+  }
+  function backupSummary() {
+    var b = Object.keys(budgets).length;
+    return expenses.length + (expenses.length === 1 ? ' expense and ' : ' expenses and ') + b + (b === 1 ? ' budget' : ' budgets');
+  }
+  $('copyNote').onclick = function () {
+    var text = backupText();
+    function manual() {
+      $('noteBox').value = text; $('noteBox').focus(); $('noteBox').select();
+      note('Could not copy automatically. The backup is selected in the box below: copy it, then paste it into your notes.');
+    }
+    if (!navigator.clipboard) return manual();
+    navigator.clipboard.writeText(text).then(function () {
+      note('Copied ' + backupSummary() + '. Paste them into your notes app. Receipt photos are not included.');
+    }, manual);
+  };
+  if (navigator.share) {
+    $('shareNote').hidden = false;
+    $('shareNote').onclick = function () {
+      navigator.share({ title: 'My expense backup', text: backupText() }).catch(function () {});
+    };
+  }
+  $('saveFile').onclick = function () {
+    var blob = new Blob([JSON.stringify({ app: 'expense-tracker', version: 1, expenses: expenses, budgets: budgets })], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'expense-backup-' + todayStr() + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    note('Saving ' + backupSummary() + ', with receipts. Keep the file somewhere private.');
+  };
+
+  function pick(list, v) {
+    v = String(v).trim().toLowerCase();
+    return list.filter(function (x) { return x.toLowerCase() === v; })[0];
+  }
+  function cleanExpense(date, category, method, amount, text) {
+    var d = /^(\d{4})-(\d\d?)-(\d\d?)$/.exec(String(date).trim());
+    if (!d) return null;
+    var t = new Date(+d[1], d[2] - 1, +d[3]);
+    var m = pick(METHODS, method), a = String(amount).trim();
+    if (t.getMonth() !== d[2] - 1 || !m || !/^\d+(\.\d{1,2})?$/.test(a) || !(+a > 0)) return null;
+    if (String(category).trim() === '') return null;
+    return {
+      id: Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+      date: d[1] + '-' + pad(+d[2]) + '-' + pad(+d[3]), category: pick(CATEGORIES, category) || 'Other',
+      method: m, amount: +a, note: String(text || '').trim(), receipt: ''
+    };
+  }
+  function parseNote(text) {
+    var out = { expenses: [], budgets: {}, bad: [], ended: false, found: false }, section = '';
+    text.split(/\r?\n/).forEach(function (raw) {
+      var line = raw.replace(/ /g, ' ').trim();
+      if (!line) return;
+      var u = line.toUpperCase();
+      if (u === 'EXPENSES' || u === 'BUDGETS') { section = u; out.found = true; return; }
+      if (u === 'END OF BACKUP') { section = ''; out.ended = true; return; }
+      if (!section || /^date\s*,/i.test(line)) return;
+      var p = line.split(',');
+      if (section === 'EXPENSES') {
+        var x = p.length >= 4 && cleanExpense(p[0], p[1], p[2], p[3], p.slice(4).join(',').trim());
+        if (x) out.expenses.push(x); else out.bad.push(line);
+      } else {
+        var c = pick(CATEGORIES, p[0]), v = parseFloat(p[1]);
+        if (p.length === 2 && c && v > 0) out.budgets[c] = v; else out.bad.push(line);
+      }
+    });
+    return out;
+  }
+  function keyOf(x) { return [x.date, x.category, x.method, x.amount.toFixed(2), x.note].join('|'); }
+  // adds what is missing; never overwrites or duplicates what is already here
+  function mergeBackup(incoming, newBudgets) {
+    var before = expenses.slice(), oldBudgets = JSON.stringify(budgets);
+    var unmatched = expenses.slice(), added = 0, receipts = 0, budgetCount = 0;
+    incoming.forEach(function (x) {
+      var i = -1;
+      unmatched.some(function (y, n) { if (y.id === x.id || keyOf(y) === keyOf(x)) { i = n; return true; } return false; });
+      if (i < 0) { expenses.push(x); added++; return; }
+      var have = unmatched.splice(i, 1)[0];
+      if (!have.receipt && x.receipt) {
+        var copy = {}; for (var k in have) copy[k] = have[k];
+        copy.receipt = x.receipt; expenses[expenses.indexOf(have)] = copy; receipts++;
+      }
+    });
+    Object.keys(newBudgets).forEach(function (c) { if (!(budgets[c] > 0)) { budgets[c] = newBudgets[c]; budgetCount++; } });
+    if (!saveAll()) {
+      expenses = before; budgets = JSON.parse(oldBudgets);
+      return 'Could not restore — browser storage is full or blocked.';
+    }
+    render();
+    return 'Restored ' + added + (added === 1 ? ' expense' : ' expenses') + ' and ' + budgetCount + (budgetCount === 1 ? ' budget' : ' budgets') +
+      (receipts ? ', and re-attached ' + receipts + (receipts === 1 ? ' receipt' : ' receipts') : '') +
+      '. ' + (incoming.length - added) + ' already here.';
+  }
+  $('restoreNote').onclick = function () {
+    var r = parseNote($('noteBox').value);
+    if (!r.found || (!r.expenses.length && !Object.keys(r.budgets).length)) {
+      note('No backup found in that text. Copy the whole note, starting at "EXPENSE BACKUP", and paste it here.');
+      return;
+    }
+    var msg = mergeBackup(r.expenses, r.budgets);
+    if (!r.ended) msg += '\nThe note looks cut off: "END OF BACKUP" is missing.';
+    if (r.bad.length) msg += '\nCould not read ' + r.bad.length + (r.bad.length === 1 ? ' line:' : ' lines:') + '\n' + r.bad.slice(0, 5).join('\n');
+    note(msg);
+  };
+  $('restoreFileBtn').onclick = function () { $('restoreFile').click(); };
+  $('restoreFile').onchange = function () {
+    var f = $('restoreFile').files[0]; if (!f) return;
+    var fr = new FileReader();
+    fr.onerror = function () { note('Could not read that file.'); };
+    fr.onload = function () {
+      var data = null;
+      try { data = JSON.parse(fr.result); } catch (e) {}
+      if (!data || data.app !== 'expense-tracker' || !Array.isArray(data.expenses)) { note('That is not an expense backup file.'); return; }
+      var list = [], skipped = 0;
+      data.expenses.forEach(function (o) {
+        var x = o && cleanExpense(o.date, o.category, o.method, o.amount, o.note);
+        if (!x) { skipped++; return; }
+        if (typeof o.id === 'string') x.id = o.id;
+        if (typeof o.receipt === 'string' && o.receipt.indexOf('data:image/') === 0) x.receipt = o.receipt;
+        list.push(x);
+      });
+      var b = {};
+      CATEGORIES.forEach(function (c) { var v = data.budgets && data.budgets[c]; if (v > 0) b[c] = +v; });
+      var msg = mergeBackup(list, b);
+      if (skipped) msg += '\n' + skipped + ' unreadable entries were skipped.';
+      note(msg);
+    };
+    fr.readAsText(f);
+    $('restoreFile').value = '';
+  };
+
+  // ---- filters ----
+  function filtered() {
+    var f = $('from').value, t = $('to').value, c = $('filterCat').value;
+    return expenses.filter(function (x) {
+      return (!f || x.date >= f) && (!t || x.date <= t) && (!c || x.category === c);
+    }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+  }
+  ['from', 'to', 'filterCat'].forEach(function (id) { $(id).onchange = renderList; });
+  $('clear').onclick = function () { $('from').value = ''; $('to').value = ''; $('filterCat').value = ''; renderList(); };
+  $('month').onchange = function () { if (!$('month').value) $('month').value = todayStr().slice(0, 7); renderDashboard(); };
+
+  // ---- CSV export (respects the current filters) ----
+  function csvCell(v) {
+    v = String(v);
+    if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; // stop spreadsheet formula injection
+    return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  }
+  $('export').onclick = function () {
+    var rows = filtered().slice().reverse();
+    if (!rows.length) { say('Nothing to export for the current filters.'); return; }
+    say('');
+    var lines = [['Date', 'Category', 'Payment method', 'Amount', 'Note', 'Receipt attached'].join(',')];
+    rows.forEach(function (x) {
+      lines.push([x.date, csvCell(x.category), csvCell(x.method), x.amount.toFixed(2), csvCell(x.note), x.receipt ? 'Yes' : 'No'].join(','));
+    });
+    var blob = new Blob(['﻿' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'expenses-' + todayStr() + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  };
+
+  // ---- rendering ----
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function renderDashboard() {
+    var m = $('month').value;
+    var inMonth = expenses.filter(function (x) { return x.date.slice(0, 7) === m; });
+    var total = sum(inMonth);
+    $('monthTotal').textContent = money.format(total);
+    $('monthSub').textContent = inMonth.length + (inMonth.length === 1 ? ' expense' : ' expenses');
+
+    var byCat = {};
+    CATEGORIES.forEach(function (c) { byCat[c] = sum(inMonth.filter(function (x) { return x.category === c; })); });
+
+    // donut
+    var svg = $('donut'), legend = $('legend');
+    svg.textContent = ''; legend.textContent = '';
+    var R = 15.9155, C = 2 * Math.PI * R, offset = 0;
+    var ring = document.createElementNS(SVGNS, 'circle');
+    ['cx', 'cy'].forEach(function (a) { ring.setAttribute(a, 21); });
+    ring.setAttribute('r', R); ring.setAttribute('fill', 'none');
+    ring.setAttribute('stroke', 'var(--track)'); ring.setAttribute('stroke-width', 6);
+    svg.appendChild(ring);
+    CATEGORIES.forEach(function (c, i) {
+      var v = byCat[c];
+      if (!v) return;
+      var len = v / total * C;
+      var seg = document.createElementNS(SVGNS, 'circle');
+      seg.setAttribute('cx', 21); seg.setAttribute('cy', 21); seg.setAttribute('r', R);
+      seg.setAttribute('fill', 'none'); seg.setAttribute('stroke', COLORS[i]); seg.setAttribute('stroke-width', 6);
+      seg.setAttribute('stroke-dasharray', len + ' ' + (C - len));
+      seg.setAttribute('stroke-dashoffset', -offset);
+      seg.setAttribute('transform', 'rotate(-90 21 21)');
+      var title = document.createElementNS(SVGNS, 'title');
+      title.textContent = c + ': ' + money.format(v);
+      seg.appendChild(title);
+      svg.appendChild(seg);
+      offset += len;
+
+      var li = document.createElement('li');
+      var sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = COLORS[i];
+      var nm = document.createElement('span'); nm.textContent = withIcon(c);
+      var am = document.createElement('span'); am.className = 'amt';
+      am.textContent = money.format(v) + ' · ' + Math.round(v / total * 100) + '%';
+      li.appendChild(sw); li.appendChild(nm); li.appendChild(am);
+      legend.appendChild(li);
+    });
+    if (!total) {
+      var li = document.createElement('li'); li.className = 'empty'; li.textContent = 'No spending this month';
+      legend.appendChild(li);
+    }
+
+    // budgets
+    var box = $('budgets');
+    // keep focus/typing in a budget field intact: only rebuild when not editing one
+    if (document.activeElement && document.activeElement.className === 'bin') { updateMeters(byCat); return; }
+    box.textContent = '';
+    CATEGORIES.forEach(function (c) {
+      var row = document.createElement('div'); row.className = 'budget'; row.dataset.cat = c;
+      var name = document.createElement('div'); name.className = 'name'; name.textContent = withIcon(c);
+      var meter = document.createElement('div'); meter.className = 'meter'; meter.appendChild(document.createElement('div'));
+      var detail = document.createElement('div'); detail.className = 'detail';
+      var lab = document.createElement('span'); lab.textContent = 'Budget';
+      var inp = document.createElement('input');
+      inp.type = 'number'; inp.min = '0'; inp.step = '1'; inp.className = 'bin'; inp.placeholder = 'none';
+      inp.setAttribute('aria-label', c + ' monthly budget');
+      if (budgets[c] > 0) inp.value = budgets[c];
+      inp.oninput = function () {
+        var v = parseFloat(inp.value);
+        if (v > 0) budgets[c] = v; else delete budgets[c];
+        if (!saveAll()) say('Could not save budgets — browser storage is blocked.');
+        updateMeters(byCat);
+      };
+      var status = document.createElement('span'); status.className = 'status';
+      detail.appendChild(lab); detail.appendChild(inp); detail.appendChild(status);
+      row.appendChild(name); row.appendChild(meter); row.appendChild(detail);
+      box.appendChild(row);
+    });
+    updateMeters(byCat);
+  }
+  function updateMeters(byCat) {
+    Array.prototype.forEach.call($('budgets').children, function (row) {
+      var c = row.dataset.cat, spent = byCat[c], b = budgets[c] || 0;
+      var meter = row.querySelector('.meter'), detail = row.querySelector('.detail'), status = row.querySelector('.status');
+      var over = b > 0 && spent > b;
+      meter.classList.toggle('over', over); detail.classList.toggle('over', over);
+      meter.firstChild.style.width = (b > 0 ? Math.min(100, spent / b * 100) : 0) + '%';
+      status.textContent = b > 0
+        ? money.format(spent) + ' of ' + money.format(b) + ' · ' + (over ? money.format(spent - b) + ' over' : money.format(b - spent) + ' left')
+        : money.format(spent) + ' spent';
+    });
+  }
+
+  function renderList() {
+    var rows = filtered(), ul = $('list');
+    ul.textContent = '';
+    $('filterTotal').textContent = rows.length
+      ? rows.length + (rows.length === 1 ? ' expense' : ' expenses') + ' · ' + money.format(sum(rows))
+      : '';
+    if (!rows.length) {
+      var e = document.createElement('li'); e.className = 'empty';
+      e.textContent = expenses.length ? 'No expenses match these filters' : 'No expenses yet';
+      ul.appendChild(e); return;
+    }
+    rows.forEach(function (x) {
+      var li = document.createElement('li');
+      if (x.receipt) {
+        var im = document.createElement('img'); im.className = 'thumb'; im.src = x.receipt; im.alt = 'Receipt'; im.title = 'View receipt';
+        im.onclick = function () { $('viewerImg').src = x.receipt; $('viewer').showModal(); };
+        li.appendChild(im);
+      }
+      var main = document.createElement('div'); main.className = 'main';
+      var l1 = document.createElement('div'); l1.className = 'line1'; l1.textContent = x.note || withIcon(x.category);
+      var meta = document.createElement('div'); meta.className = 'meta';
+      meta.textContent = x.date + ' · ' + withIcon(x.category) + ' · ' + x.method;
+      main.appendChild(l1); main.appendChild(meta);
+      var amt = document.createElement('div'); amt.className = 'amount'; amt.textContent = money.format(x.amount);
+      var act = document.createElement('div'); act.className = 'actions';
+      var ed = document.createElement('button'); ed.textContent = 'Edit'; ed.onclick = function () { startEdit(x); };
+      var del = document.createElement('button'); del.textContent = '✕'; del.title = 'Delete'; del.setAttribute('aria-label', 'Delete expense');
+      del.onclick = function () {
+        if (!confirm('Delete this expense?')) return;
+        expenses = expenses.filter(function (y) { return y !== x; });
+        if (editingId === x.id) resetForm();
+        saveAll(); render();
+      };
+      act.appendChild(ed); act.appendChild(del);
+      li.appendChild(main); li.appendChild(amt); li.appendChild(act);
+      ul.appendChild(li);
+    });
+  }
+
+  function render() { renderDashboard(); renderList(); }
+  render();
+</script>
+</body>
+</html>
