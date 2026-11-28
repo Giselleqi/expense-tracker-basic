@@ -2,6 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Security policy: outside code and connections are limited to the receipt reader's exact files on jsDelivr.
+     If the reader is upgraded, update these paths and OCR_SHA384 below. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';
+  script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/ https://cdn.jsdelivr.net/npm/tesseract.js@v5.1.1/ https://cdn.jsdelivr.net/npm/tesseract.js-core@v5.1.1/;
+  worker-src blob:;
+  connect-src data: https://cdn.jsdelivr.net/npm/tesseract.js-core@v5.1.1/ https://cdn.jsdelivr.net/npm/@tesseract.js-data/;
+  style-src 'unsafe-inline'; img-src 'self' data: blob:; base-uri 'none'; form-action 'self'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Expense Tracker</title>
 <style>
@@ -79,6 +87,7 @@
   #form .hint { flex: 1 1 100%; margin: 0; }
   textarea { width: 100%; background: var(--field); color: var(--fg); border: 1px solid var(--border); border-radius: 4px; padding: 8px; font: 14px ui-monospace, Menlo, monospace; margin-bottom: 8px; }
   #backupMsg { margin-top: 8px; white-space: pre-line; }
+  #insight { margin: 32px 0 0; padding-top: 16px; border-top: 1px solid var(--border); text-align: center; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -145,6 +154,8 @@
   <input type="file" id="restoreFile" accept=".json,application/json" hidden>
 </div>
 <div class="hint" id="backupMsg" role="status"></div>
+
+<p id="insight" aria-live="polite"></p>
 
 <dialog id="picker" aria-labelledby="pickerTitle">
   <p id="pickerTitle"></p>
@@ -354,6 +365,8 @@
 
   // ---- receipt reading (OCR runs in this browser; the photo is not uploaded) ----
   var OCR_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+  // fingerprint of that exact file: the browser refuses to run it if even one byte differs
+  var OCR_SHA384 = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
   var OCR_HINT = $('ocr').textContent;
   var readToken = 0;   // bumping this makes any read in progress irrelevant
   var touched = {};    // fields the user set themselves are never overwritten
@@ -368,6 +381,7 @@
     if (window.Tesseract) return Promise.resolve();
     if (!ocrLoading) ocrLoading = new Promise(function (ok, no) {
       var s = document.createElement('script');
+      s.integrity = OCR_SHA384; s.crossOrigin = 'anonymous';
       s.src = OCR_SRC; s.onload = ok;
       s.onerror = function () { ocrLoading = null; s.remove(); no(new Error('load')); };
       document.head.appendChild(s);
@@ -783,6 +797,40 @@
         ? money.format(spent) + ' of ' + money.format(b) + ' · ' + (over ? money.format(spent - b) + ' over' : money.format(b - spent) + ' left')
         : money.format(spent) + ' spent';
     });
+    updateInsight(byCat);
+  }
+
+  // ---- one-line insight for the month selected on the dashboard ----
+  function monthName(m) {
+    return new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, 1).toLocaleString('en-US', { month: 'short' });
+  }
+  function updateInsight(byCat) {
+    var m = $('month').value;
+    var inMonth = function (month) { return expenses.filter(function (x) { return x.date.slice(0, 7) === month; }); };
+    var total = sum(inMonth(m));
+    if (!total) { $('insight').textContent = 'No spending logged for ' + monthName(m) + ' yet'; return; }
+
+    var most = Math.max.apply(null, CATEGORIES.map(function (c) { return byCat[c]; }));
+    var tops = CATEGORIES.filter(function (c) { return byCat[c] === most; });
+    var text = tops.map(withIcon).join(' & ') + (tops.length > 1 ? ' tie for top in ' : ' tops ') +
+      monthName(m) + ' (' + Math.round(most / total * 100) + '%)';
+
+    // second half: an over-budget warning matters most, otherwise compare with the month before
+    var over = CATEGORIES.filter(function (c) { return budgets[c] > 0 && byCat[c] > budgets[c]; });
+    var d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 2, 1);
+    var prev = d.getFullYear() + '-' + pad(d.getMonth() + 1), before = sum(inMonth(prev));
+    if (over.length > 1) {
+      text += ' · ' + over.length + ' over budget';
+    } else if (over.length) {
+      text += ' · ' + (tops.length === 1 && over[0] === tops[0] ? '' : over[0] + ' ') +
+        money.format(byCat[over[0]] - budgets[over[0]]) + ' over budget';
+    } else if (before) {
+      var diff = Math.round((total - before) * 100) / 100;
+      text += diff
+        ? ' · total ' + (diff > 0 ? 'up ' : 'down ') + money.format(Math.abs(diff)) + ' vs ' + monthName(prev)
+        : ' · total same as ' + monthName(prev);
+    }
+    $('insight').textContent = text;
   }
 
   function renderList() {
