@@ -56,6 +56,15 @@
   .legend .amt { margin-left: auto; color: var(--muted); white-space: nowrap; }
 
   /* budgets */
+  #budgetBox { margin-top: 32px; }
+  #budgetBox summary { display: flex; align-items: center; gap: 8px; padding: 12px; background: var(--btn); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; list-style: none; }
+  #budgetBox summary::-webkit-details-marker { display: none; }
+  #budgetBox summary::before { content: '▸'; color: var(--muted); }
+  #budgetBox[open] summary::before { content: '▾'; }
+  #budgetBox h2 { margin: 0; }
+  #budgetStatus { margin-left: auto; font-size: 13px; color: var(--muted); text-align: right; }
+  #budgetStatus.over { color: var(--over); }
+  #budgetBox .hint { margin: 10px 0 0; }
   .budget { display: grid; grid-template-columns: 140px 1fr; gap: 4px 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
   .budget .name { font-weight: 600; font-size: 14px; }
   .meter { height: 10px; background: var(--track); border-radius: 5px; overflow: hidden; }
@@ -135,8 +144,11 @@
   <ul class="legend" id="legend"></ul>
 </div>
 
-<h2><span data-i18n="Monthly budgets">Monthly budgets</span> <span style="text-transform:none;letter-spacing:0" data-i18n="(for the selected month)">(for the selected month)</span></h2>
-<div id="budgets"></div>
+<details id="budgetBox">
+  <summary><h2 data-i18n="Monthly budgets">Monthly budgets</h2><span id="budgetStatus"></span></summary>
+  <p class="hint" data-i18n="For the selected month">For the selected month</p>
+  <div id="budgets"></div>
+</details>
 
 <h2 data-i18n="Expenses">Expenses</h2>
 <div class="row">
@@ -197,7 +209,7 @@
     'Use default': '恢复默认',
     'Switch to light mode': '切换到浅色模式', 'Switch to dark mode': '切换到深色模式',
     'Dashboard': '总览', 'Month': '月份', 'Spending by category': '各类别支出', 'No spending this month': '本月暂无支出',
-    'Monthly budgets': '每月预算', '(for the selected month)': '（所选月份）', 'Budget': '预算', 'none': '未设置',
+    'Monthly budgets': '每月预算', 'For the selected month': '按所选月份计算', '{n} over budget': '{n} 项超支', 'All within budget': '全部在预算内', 'No budgets set': '尚未设置预算', 'Budget': '预算', 'none': '未设置',
     '{c} monthly budget': '{c}每月预算',
     '{spent} of {budget} · {amount} over': '已用 {spent} / {budget} · 超支 {amount}',
     '{spent} of {budget} · {amount} left': '已用 {spent} / {budget} · 剩余 {amount}',
@@ -899,6 +911,11 @@
              { spent: money.format(spent), budget: money.format(b), amount: money.format(Math.abs(spent - b)) })
         : tr('{spent} spent', { spent: money.format(spent) });
     });
+    // shown on the closed section, so an overspend is never hidden
+    var set = CATEGORIES.filter(function (c) { return budgets[c] > 0; });
+    var overs = set.filter(function (c) { return byCat[c] > budgets[c]; }).length;
+    $('budgetStatus').textContent = overs ? tr('{n} over budget', { n: overs }) : tr(set.length ? 'All within budget' : 'No budgets set');
+    $('budgetStatus').classList.toggle('over', overs > 0);
     updateInsight(byCat);
   }
 
