@@ -343,6 +343,7 @@
                 '🌳', '🌱', '🪴', '🐟', '🐾', '🎂', '💐', '🕯️', '🧸', '📮', '💸', '🏦'];
   // categories the user added: [{name, icon}], saved under basic_cats
   var customCats = [], MAX_CUSTOM = 12;
+  var showOther = false;
   var NEW = '__new__', newIcon = '⭐'; // NEW is the dropdown's "add a category" choice
   function cleanCatName(n) { return String(n || '').replace(/\s+/g, ' ').trim(); }
   function catProblem(n) {
@@ -446,7 +447,7 @@
     if (allLabel) { var a = document.createElement('option'); a.value = ''; a.textContent = tr(allLabel); sel.appendChild(a); }
     items.forEach(function (c) { var o = document.createElement('option'); o.value = c; o.textContent = withIcon(c); sel.appendChild(o); });
   }
-  fillSelect($('category'), CATEGORIES);
+  fillSelect($('category'), CATEGORIES.filter(function (c) { return c !== 'Other'; })); // 'Other' only shows when editing an old expense that uses it
   addNewOption();
   fillSelect($('method'), METHODS);
   fillSelect($('filterCat'), CATEGORIES, 'All categories');
@@ -505,7 +506,8 @@
     ['category', 'filterCat'].forEach(function (id) {
       var sel = $(id), v = sel.value;
       sel.textContent = '';
-      fillSelect(sel, CATEGORIES, id === 'filterCat' ? 'All categories' : null);
+      fillSelect(sel, id === 'filterCat' ? CATEGORIES : CATEGORIES.filter(function (c) { return showOther || c !== 'Other'; }),
+        id === 'filterCat' ? 'All categories' : null);
       if (id === 'category') addNewOption();
       sel.value = CATEGORIES.indexOf(v) >= 0 ? v : (id === 'category' ? 'Food' : '');
     });
@@ -581,6 +583,7 @@
   function resetForm() {
     editingId = null;
     $('form').reset();
+    if (showOther) { showOther = false; rebuildCategorySelects(); }
     $('date').value = todayStr();
     labelForm();
     $('cancel').hidden = true; $('keepWrap').hidden = true;
@@ -628,6 +631,7 @@
     stopReading();
     touched = {};
     editingId = x.id;
+    if (x.category === 'Other' && !showOther) { showOther = true; rebuildCategorySelects(); }
     $('amount').value = x.amount; $('date').value = x.date; $('category').value = x.category;
     $('method').value = x.method; $('note').value = x.note; $('receipt').value = '';
     $('otherLabel').value = x.label || '';
