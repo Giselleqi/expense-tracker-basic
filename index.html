@@ -106,14 +106,12 @@
   dialog img { max-width: 100%; max-height: 75vh; display: block; margin: 0 auto 8px; }
   dialog::backdrop { background: rgba(0,0,0,.5); }
   #form > #emojiBtn { flex: 0 0 auto; font-size: 12px; padding: 4px 8px; }
-  #catPanel { border: 1px solid var(--border); border-radius: 8px; padding: 12px; background: var(--btn); margin-top: 24px; }
-  #catPanel h2 { margin: 0 0 10px; }
-  #catChips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  .chip { border: 1px solid var(--border); background: var(--field); border-radius: 999px; padding: 4px 10px; font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
-  .chip.mine { outline: 2px solid var(--fg); }
-  .chip button { border: 0; background: none; padding: 0 2px; font-size: 13px; color: var(--muted); }
-  #catPanel .row > #newCatIcon { font-size: 20px; padding: 4px 10px; }
-  #catMsg { color: var(--over); font-size: 14px; min-height: 18px; margin: 6px 0 0; }
+  #form > #delCat { flex: 0 0 auto; font-size: 12px; padding: 4px 8px; }
+  #newCatRow { flex: 1 1 100%; display: flex; gap: 8px; align-items: center; }
+  #newCatRow[hidden] { display: none; }
+  #newCatRow > input { flex: 1 1 auto; }
+  #newCatRow > button { flex: 0 0 auto; }
+  #newCatIcon { font-size: 20px; padding: 4px 10px; }
   #picker { width: 340px; }
   #pickerTitle { margin: 0 0 10px; text-align: center; font-weight: 600; }
   #emojiGrid { max-height: 50vh; overflow-y: auto; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
@@ -142,7 +140,14 @@
   <input type="date" id="date" required title="Date" data-i18n-title="Date">
   <select id="category" title="Category" data-i18n-title="Category"></select>
   <button type="button" id="emojiBtn"></button>
+  <button type="button" id="delCat" hidden></button>
   <select id="method" title="Payment method" data-i18n-title="Payment method"></select>
+  <div id="newCatRow" hidden>
+    <button type="button" id="newCatIcon"></button>
+    <input type="text" id="newCatName" maxlength="20" autocomplete="off" placeholder="New category name (e.g. Pets)" data-i18n-ph="New category name (e.g. Pets)" aria-label="New category name" data-i18n-aria="New category name">
+    <button type="button" id="addCat" data-i18n="Add">Add</button>
+    <button type="button" id="cancelCat" data-i18n="Cancel">Cancel</button>
+  </div>
   <input type="text" id="otherLabel" placeholder="Describe it (e.g. Pets)" data-i18n-ph="Describe it (e.g. Pets)" maxlength="30" autocomplete="off" style="flex: 1 1 100%" hidden>
   <input type="text" id="note" placeholder="Note (optional)" data-i18n-ph="Note (optional)" autocomplete="off" style="flex: 1 1 100%">
   <label class="file"><span data-i18n="Receipt (optional)">Receipt (optional)</span>
@@ -155,16 +160,6 @@
 </form>
 <div id="msg" role="alert"></div>
 
-<div id="catPanel">
-  <h2 data-i18n="Your categories">Your categories</h2>
-  <div id="catChips"></div>
-  <div class="row">
-    <button type="button" id="newCatIcon"></button>
-    <input type="text" id="newCatName" maxlength="20" autocomplete="off" placeholder="New category name (e.g. Pets)" data-i18n-ph="New category name (e.g. Pets)" aria-label="New category name" data-i18n-aria="New category name">
-    <button type="button" id="addCat" data-i18n="+ Add category">+ Add category</button>
-  </div>
-  <div class="hint" data-i18n="Built-in categories cannot be removed. Your own can be removed with ✕; their expenses move to Other.">Built-in categories cannot be removed. Your own can be removed with ✕; their expenses move to Other.</div>
-  <div id="catMsg" role="alert"></div>
 </div>
 
 <h2 data-i18n="Dashboard">Dashboard</h2>
@@ -260,9 +255,8 @@
     'Cash': '现金', 'Credit card': '信用卡', 'Debit card': '借记卡', 'Bank transfer': '银行转账', 'Mobile pay': '手机支付',
     'Edit emoji': '修改图标', 'Edit the emoji for {c}': '修改“{c}”的图标', 'Choose an emoji for {c}': '为“{c}”选择图标',
     'Use default': '恢复默认', 'Describe it (e.g. Pets)': '自己写类别名称（例如：宠物）',
-    'Your categories': '我的类别', 'New category name (e.g. Pets)': '新类别名称（例如：宠物）', 'New category name': '新类别名称',
+    '➕ New category…': '➕ 新建类别', 'Remove category': '删除类别', 'Choose or add a category first.': '请先选择或添加类别。', 'New category name (e.g. Pets)': '新类别名称（例如：宠物）', 'New category name': '新类别名称',
     '+ Add category': '+ 添加类别', 'Remove {c}': '删除“{c}”', 'Choose an emoji for the new category': '为新类别选择图标',
-    'Built-in categories cannot be removed. Your own can be removed with ✕; their expenses move to Other.': '内置类别不能删除。你自己添加的类别可以用 ✕ 删除，其支出会移到“其他”。',
     'Remove category {c}? Its expenses move to Other.': '删除类别“{c}”？该类别的支出会移到“其他”。',
     'Enter a category name.': '请输入类别名称。', 'Category names can be up to 20 characters.': '类别名称最多 20 个字符。',
     'Category names cannot contain commas, colons or |.': '类别名称不能包含逗号、冒号或 |。',
@@ -349,6 +343,7 @@
                 '🌳', '🌱', '🪴', '🐟', '🐾', '🎂', '💐', '🕯️', '🧸', '📮', '💸', '🏦'];
   // categories the user added: [{name, icon}], saved under basic_cats
   var customCats = [], MAX_CUSTOM = 12;
+  var NEW = '__new__', newIcon = '⭐'; // NEW is the dropdown's "add a category" choice
   function cleanCatName(n) { return String(n || '').replace(/\s+/g, ' ').trim(); }
   function catProblem(n) {
     if (!n) return 'Enter a category name.';
@@ -452,6 +447,7 @@
     items.forEach(function (c) { var o = document.createElement('option'); o.value = c; o.textContent = withIcon(c); sel.appendChild(o); });
   }
   fillSelect($('category'), CATEGORIES);
+  addNewOption();
   fillSelect($('method'), METHODS);
   fillSelect($('filterCat'), CATEGORIES, 'All categories');
   $('date').value = todayStr();
@@ -459,16 +455,22 @@
 
   // ---- emoji picker: choose the icon for a category ----
   function updateEmojiBtn() {
-    var c = $('category').value;
+    var c = $('category').value, adding = c === NEW;
+    $('newCatRow').hidden = !adding;
+    $('emojiBtn').hidden = adding;
+    $('delCat').hidden = adding || BUILTIN.indexOf(c) >= 0;
+    $('delCat').textContent = '✕ ' + tr('Remove category');
+    $('newCatIcon').textContent = newIcon; $('newCatIcon').title = tr('Edit emoji');
+    if (adding) { $('otherLabel').hidden = true; $('newCatName').focus(); return; }
     $('emojiBtn').textContent = iconOf(c) + ' ' + tr('Edit emoji');
     $('emojiBtn').title = tr('Edit the emoji for {c}', { c: tr(c) });
     $('otherLabel').hidden = c !== 'Other';
   }
   function refreshIcons() {
     ['category', 'filterCat', 'method'].forEach(function (id) {
-      Array.prototype.forEach.call($(id).options, function (o) { o.textContent = o.value ? withIcon(o.value) : tr('All categories'); });
+      Array.prototype.forEach.call($(id).options, function (o) { o.textContent = o.value === NEW ? tr('➕ New category…') : o.value ? withIcon(o.value) : tr('All categories'); });
     });
-    updateEmojiBtn(); renderCats();
+    updateEmojiBtn();
   }
   function setIcon(c, emoji) {
     if (emoji && emoji !== ICONS[c]) customIcons[c] = emoji; else delete customIcons[c];
@@ -494,33 +496,22 @@
     pickEmoji(tr('Choose an emoji for {c}', { c: tr(c) }), iconOf(c),
       function (emoji) { setIcon(c, emoji); }, function () { setIcon(c, null); });
   }
-  // ---- your own categories ----
-  var newIcon = '⭐';
+  // ---- your own categories: added from the dropdown ----
+  function addNewOption() {
+    var o = document.createElement('option'); o.value = NEW; o.textContent = tr('➕ New category…');
+    $('category').appendChild(o);
+  }
   function rebuildCategorySelects() {
     ['category', 'filterCat'].forEach(function (id) {
       var sel = $(id), v = sel.value;
       sel.textContent = '';
       fillSelect(sel, CATEGORIES, id === 'filterCat' ? 'All categories' : null);
+      if (id === 'category') addNewOption();
       sel.value = CATEGORIES.indexOf(v) >= 0 ? v : (id === 'category' ? 'Food' : '');
     });
     updateEmojiBtn();
   }
-  function renderCats() {
-    $('newCatIcon').textContent = newIcon; $('newCatIcon').title = tr('Edit emoji');
-    var box = $('catChips'); box.textContent = '';
-    CATEGORIES.forEach(function (c) {
-      var mine = BUILTIN.indexOf(c) < 0;
-      var chip = document.createElement('span'); chip.className = 'chip' + (mine ? ' mine' : '');
-      var t = document.createElement('span'); t.textContent = withIcon(c); chip.appendChild(t);
-      if (mine) {
-        var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕';
-        x.title = tr('Remove {c}', { c: c }); x.setAttribute('aria-label', tr('Remove {c}', { c: c }));
-        x.onclick = function () { removeCat(c); };
-        chip.appendChild(x);
-      }
-      box.appendChild(chip);
-    });
-  }
+  function closeNewCat() { $('newCatName').value = ''; newIcon = '⭐'; if ($('category').value === NEW) $('category').value = 'Food'; updateEmojiBtn(); }
   function removeCat(name) {
     if (!confirm(tr('Remove category {c}? Its expenses move to Other.', { c: name }))) return;
     expenses.forEach(function (x) { if (x.category === name) { x.category = 'Other'; x.label = name; } });
@@ -530,27 +521,32 @@
     var ok = saveAll() && saveCats();
     try { localStorage.setItem('basic_icons', JSON.stringify(customIcons)); } catch (e) { ok = false; }
     if (!ok) say('Could not save the category — browser storage is blocked.');
-    rebuildCategorySelects(); renderCats(); render();
+    rebuildCategorySelects(); render();
   }
+  $('delCat').onclick = function () { removeCat($('category').value); };
   $('newCatIcon').onclick = function () {
     pickEmoji(tr('Choose an emoji for the new category'), newIcon,
-      function (emoji) { newIcon = emoji; renderCats(); $('picker').close(); },
-      function () { newIcon = '⭐'; renderCats(); $('picker').close(); });
+      function (emoji) { newIcon = emoji; $('newCatIcon').textContent = emoji; $('picker').close(); },
+      function () { newIcon = '⭐'; $('newCatIcon').textContent = newIcon; $('picker').close(); });
   };
   $('addCat').onclick = function () {
     var name = cleanCatName($('newCatName').value), problem = catProblem(name);
-    if (problem) { show('catMsg', function () { return tr(problem); }); return; }
+    if (problem) { say(problem); return; }
     addCat(name, newIcon);
     if (!saveCats()) {
       CATEGORIES.pop(); customCats.pop(); delete ICONS[name];
-      show('catMsg', function () { return tr('Could not save the category — browser storage is blocked.'); });
+      say('Could not save the category — browser storage is blocked.');
       return;
     }
-    show('catMsg', null);
+    say('');
     $('newCatName').value = ''; newIcon = '⭐';
-    rebuildCategorySelects(); $('category').value = name; updateEmojiBtn(); renderCats(); render();
+    rebuildCategorySelects(); $('category').value = name; updateEmojiBtn();
   };
-  $('newCatName').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); $('addCat').onclick(); } };
+  $('cancelCat').onclick = function () { say(''); closeNewCat(); };
+  $('newCatName').onkeydown = function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); $('addCat').onclick(); }
+    else if (e.key === 'Escape') { e.preventDefault(); $('cancelCat').onclick(); }
+  };
   $('emojiBtn').onclick = openPicker;
   $('category').addEventListener('change', updateEmojiBtn);
   updateEmojiBtn();
@@ -596,6 +592,7 @@
   $('form').onsubmit = function (ev) {
     ev.preventDefault();
     say('');
+    if ($('category').value === NEW) { say('Choose or add a category first.'); return; }
     var amount = Math.round(parseFloat($('amount').value) * 100) / 100;
     if (!(amount > 0)) { say('Enter an amount greater than 0.'); return; }
     var existing = editingId && expenses.filter(function (x) { return x.id === editingId; })[0];
@@ -954,7 +951,7 @@
   }
   $('restoreNote').onclick = function () {
     var r = parseNote($('noteBox').value);
-    if (r.addedCats) { saveCats(); rebuildCategorySelects(); renderCats(); }
+    if (r.addedCats) { saveCats(); rebuildCategorySelects(); }
     if (!r.found || (!r.expenses.length && !Object.keys(r.budgets).length && !Object.keys(r.income).length)) {
       noteText('No backup found in that text. Copy the whole note, starting at "EXPENSE BACKUP", and paste it here.');
       return;
@@ -982,7 +979,7 @@
       var list = [], skipped = 0;
       if (Array.isArray(data.categories)) {
         data.categories.forEach(function (c) { if (c && typeof c.name === 'string') addCat(c.name, c.icon); });
-        saveCats(); rebuildCategorySelects(); renderCats();
+        saveCats(); rebuildCategorySelects();
       }
       data.expenses.forEach(function (o) {
         var x = o && cleanExpense(o.date, o.category, o.method, o.amount, o.note, o.label);
