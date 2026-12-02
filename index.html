@@ -106,6 +106,14 @@
   dialog img { max-width: 100%; max-height: 75vh; display: block; margin: 0 auto 8px; }
   dialog::backdrop { background: rgba(0,0,0,.5); }
   #form > #emojiBtn { flex: 0 0 auto; font-size: 12px; padding: 4px 8px; }
+  #catPanel { border: 1px solid var(--border); border-radius: 8px; padding: 12px; background: var(--btn); margin-top: 24px; }
+  #catPanel h2 { margin: 0 0 10px; }
+  #catChips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .chip { border: 1px solid var(--border); background: var(--field); border-radius: 999px; padding: 4px 10px; font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
+  .chip.mine { outline: 2px solid var(--fg); }
+  .chip button { border: 0; background: none; padding: 0 2px; font-size: 13px; color: var(--muted); }
+  #catPanel .row > #newCatIcon { font-size: 20px; padding: 4px 10px; }
+  #catMsg { color: var(--over); font-size: 14px; min-height: 18px; margin: 6px 0 0; }
   #picker { width: 340px; }
   #pickerTitle { margin: 0 0 10px; text-align: center; font-weight: 600; }
   #emojiGrid { max-height: 50vh; overflow-y: auto; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
@@ -146,6 +154,18 @@
   <button type="button" id="cancel" hidden data-i18n="Cancel">Cancel</button>
 </form>
 <div id="msg" role="alert"></div>
+
+<div id="catPanel">
+  <h2 data-i18n="Your categories">Your categories</h2>
+  <div id="catChips"></div>
+  <div class="row">
+    <button type="button" id="newCatIcon"></button>
+    <input type="text" id="newCatName" maxlength="20" autocomplete="off" placeholder="New category name (e.g. Pets)" data-i18n-ph="New category name (e.g. Pets)" aria-label="New category name" data-i18n-aria="New category name">
+    <button type="button" id="addCat" data-i18n="+ Add category">+ Add category</button>
+  </div>
+  <div class="hint" data-i18n="Built-in categories cannot be removed. Your own can be removed with ✕; their expenses move to Other.">Built-in categories cannot be removed. Your own can be removed with ✕; their expenses move to Other.</div>
+  <div id="catMsg" role="alert"></div>
+</div>
 
 <h2 data-i18n="Dashboard">Dashboard</h2>
 <div class="stats">
@@ -240,6 +260,14 @@
     'Cash': '现金', 'Credit card': '信用卡', 'Debit card': '借记卡', 'Bank transfer': '银行转账', 'Mobile pay': '手机支付',
     'Edit emoji': '修改图标', 'Edit the emoji for {c}': '修改“{c}”的图标', 'Choose an emoji for {c}': '为“{c}”选择图标',
     'Use default': '恢复默认', 'Describe it (e.g. Pets)': '自己写类别名称（例如：宠物）',
+    'Your categories': '我的类别', 'New category name (e.g. Pets)': '新类别名称（例如：宠物）', 'New category name': '新类别名称',
+    '+ Add category': '+ 添加类别', 'Remove {c}': '删除“{c}”', 'Choose an emoji for the new category': '为新类别选择图标',
+    'Built-in categories cannot be removed. Your own can be removed with ✕; their expenses move to Other.': '内置类别不能删除。你自己添加的类别可以用 ✕ 删除，其支出会移到“其他”。',
+    'Remove category {c}? Its expenses move to Other.': '删除类别“{c}”？该类别的支出会移到“其他”。',
+    'Enter a category name.': '请输入类别名称。', 'Category names can be up to 20 characters.': '类别名称最多 20 个字符。',
+    'Category names cannot contain commas, colons or |.': '类别名称不能包含逗号、冒号或 |。',
+    'That category already exists.': '这个类别已经存在。', 'You can add up to 12 of your own categories.': '最多可以添加 12 个自己的类别。',
+    'Could not save the category — browser storage is blocked.': '无法保存类别：浏览器存储被禁用。',
     'Switch to light mode': '切换到浅色模式', 'Switch to dark mode': '切换到深色模式',
     'Dashboard': '总览', 'Month': '月份', 'Spending by category': '各类别支出', 'No spending this month': '本月暂无支出',
     'Monthly budgets': '每月预算', 'Spending is for the selected month. Salary and budgets stay the same every month.': '支出按所选月份计算。薪水和预算每个月都相同。',
@@ -305,8 +333,10 @@
   var shown = {};
   function show(id, make) { shown[id] = make; $(id).textContent = make ? make() : ''; }
 
-  var CATEGORIES = ['Food', 'Transport', 'Shopping', 'Health', 'Housing', 'Utilities', 'Entertainment', 'Other'];
-  var COLORS = ['#e8590c', '#1c7ed6', '#d6336c', '#f59f00', '#7048e8', '#0ca678', '#15aabf', '#868e96'];
+  var BUILTIN = ['Food', 'Transport', 'Shopping', 'Health', 'Housing', 'Utilities', 'Entertainment', 'Other'];
+  var CATEGORIES = BUILTIN.slice();
+  var COLORS = ['#e8590c', '#1c7ed6', '#d6336c', '#f59f00', '#7048e8', '#0ca678', '#15aabf', '#868e96',
+                '#e64980', '#74b816', '#5c7cfa', '#fd7e14', '#12b886', '#be4bdb', '#ff8787', '#364fc7', '#2b8a3e', '#a61e4d', '#9c36b5', '#c92a2a'];
   var ICONS = { Food: '🍽️', Transport: '🚗', Housing: '🏠', Utilities: '💡', Shopping: '🛍️', Health: '💊', Entertainment: '🎬', Other: '📦' };
   var EMOJIS = ['🍽️', '🍔', '🍜', '☕', '🍰', '🛒', '🚗', '🚕', '🚌', '✈️', '⛽', '🚲',
                 '🛍️', '👗', '👟', '💄', '🎁', '📱', '💊', '🏥', '🦷', '🏋️', '🧘', '❤️',
@@ -317,6 +347,32 @@
                 '👔', '👜', '⌚', '🕶️', '💍', '🧴', '🪥', '🧼', '🛏️', '🧹', '🔑', '🖥️',
                 '💻', '🎧', '📷', '🎨', '🎤', '🏀', '🏊', '⛳', '🎳', '🎲', '📖', '✏️',
                 '🌳', '🌱', '🪴', '🐟', '🐾', '🎂', '💐', '🕯️', '🧸', '📮', '💸', '🏦'];
+  // categories the user added: [{name, icon}], saved under basic_cats
+  var customCats = [], MAX_CUSTOM = 12;
+  function cleanCatName(n) { return String(n || '').replace(/\s+/g, ' ').trim(); }
+  function catProblem(n) {
+    if (!n) return 'Enter a category name.';
+    if (n.length > 20) return 'Category names can be up to 20 characters.';
+    if (/[,:|]/.test(n) || /^__proto__$/i.test(n)) return 'Category names cannot contain commas, colons or |.';
+    var low = n.toLowerCase();
+    if (CATEGORIES.some(function (c) { return c.toLowerCase() === low; }) ||
+        BUILTIN.some(function (c) { return tr(c).toLowerCase() === low; })) return 'That category already exists.';
+    if (customCats.length >= MAX_CUSTOM) return 'You can add up to 12 of your own categories.';
+    return '';
+  }
+  function addCat(name, icon) {
+    name = cleanCatName(name);
+    if (catProblem(name)) return false;
+    icon = EMOJIS.indexOf(icon) >= 0 ? icon : '⭐';
+    CATEGORIES.push(name); customCats.push({ name: name, icon: icon }); ICONS[name] = icon;
+    return true;
+  }
+  function saveCats() {
+    try { localStorage.setItem('basic_cats', JSON.stringify(customCats)); return true; } catch (e) { return false; }
+  }
+  try {
+    (JSON.parse(localStorage.getItem('basic_cats')) || []).forEach(function (c) { if (c) addCat(c.name, c.icon); });
+  } catch (e) {}
   var customIcons = {}; // {category: emoji} chosen by this user
   try {
     var savedIcons = JSON.parse(localStorage.getItem('basic_icons')) || {};
@@ -361,7 +417,7 @@
   try { expenses = JSON.parse(localStorage.getItem('basic_expenses')) || []; } catch (e) {}
   try { budgets = JSON.parse(localStorage.getItem('basic_budgets')) || {}; } catch (e) {}
   expenses.forEach(function (x) {
-    if (CATEGORIES.indexOf(x.category) < 0) x.category = 'Other';
+    if (CATEGORIES.indexOf(x.category) < 0) { x.label = x.label || String(x.category || '').slice(0, 30); x.category = 'Other'; }
     x.note = x.note || ''; x.receipt = x.receipt || '';
     x.label = x.category === 'Other' && typeof x.label === 'string' ? x.label.trim() : '';
   });
@@ -412,7 +468,7 @@
     ['category', 'filterCat', 'method'].forEach(function (id) {
       Array.prototype.forEach.call($(id).options, function (o) { o.textContent = o.value ? withIcon(o.value) : tr('All categories'); });
     });
-    updateEmojiBtn();
+    updateEmojiBtn(); renderCats();
   }
   function setIcon(c, emoji) {
     if (emoji && emoji !== ICONS[c]) customIcons[c] = emoji; else delete customIcons[c];
@@ -420,20 +476,81 @@
     catch (e) { say('Could not save the emoji — browser storage is blocked.'); }
     refreshIcons(); render(); $('picker').close();
   }
-  function openPicker() {
-    var c = $('category').value;
-    $('pickerTitle').textContent = tr('Choose an emoji for {c}', { c: tr(c) });
+  function pickEmoji(title, current, onPick, onReset) {
+    $('pickerTitle').textContent = title;
     $('emojiGrid').textContent = '';
     EMOJIS.forEach(function (emoji) {
       var b = document.createElement('button');
       b.type = 'button'; b.textContent = emoji;
-      b.setAttribute('aria-pressed', String(emoji === iconOf(c)));
-      b.onclick = function () { setIcon(c, emoji); };
+      b.setAttribute('aria-pressed', String(emoji === current));
+      b.onclick = function () { onPick(emoji); };
       $('emojiGrid').appendChild(b);
     });
-    $('emojiReset').onclick = function () { setIcon(c, null); };
+    $('emojiReset').onclick = onReset;
     $('picker').showModal();
   }
+  function openPicker() {
+    var c = $('category').value;
+    pickEmoji(tr('Choose an emoji for {c}', { c: tr(c) }), iconOf(c),
+      function (emoji) { setIcon(c, emoji); }, function () { setIcon(c, null); });
+  }
+  // ---- your own categories ----
+  var newIcon = '⭐';
+  function rebuildCategorySelects() {
+    ['category', 'filterCat'].forEach(function (id) {
+      var sel = $(id), v = sel.value;
+      sel.textContent = '';
+      fillSelect(sel, CATEGORIES, id === 'filterCat' ? 'All categories' : null);
+      sel.value = CATEGORIES.indexOf(v) >= 0 ? v : (id === 'category' ? 'Food' : '');
+    });
+    updateEmojiBtn();
+  }
+  function renderCats() {
+    $('newCatIcon').textContent = newIcon; $('newCatIcon').title = tr('Edit emoji');
+    var box = $('catChips'); box.textContent = '';
+    CATEGORIES.forEach(function (c) {
+      var mine = BUILTIN.indexOf(c) < 0;
+      var chip = document.createElement('span'); chip.className = 'chip' + (mine ? ' mine' : '');
+      var t = document.createElement('span'); t.textContent = withIcon(c); chip.appendChild(t);
+      if (mine) {
+        var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕';
+        x.title = tr('Remove {c}', { c: c }); x.setAttribute('aria-label', tr('Remove {c}', { c: c }));
+        x.onclick = function () { removeCat(c); };
+        chip.appendChild(x);
+      }
+      box.appendChild(chip);
+    });
+  }
+  function removeCat(name) {
+    if (!confirm(tr('Remove category {c}? Its expenses move to Other.', { c: name }))) return;
+    expenses.forEach(function (x) { if (x.category === name) { x.category = 'Other'; x.label = name; } });
+    delete budgets[name]; delete customIcons[name]; delete ICONS[name];
+    CATEGORIES = CATEGORIES.filter(function (c) { return c !== name; });
+    customCats = customCats.filter(function (c) { return c.name !== name; });
+    var ok = saveAll() && saveCats();
+    try { localStorage.setItem('basic_icons', JSON.stringify(customIcons)); } catch (e) { ok = false; }
+    if (!ok) say('Could not save the category — browser storage is blocked.');
+    rebuildCategorySelects(); renderCats(); render();
+  }
+  $('newCatIcon').onclick = function () {
+    pickEmoji(tr('Choose an emoji for the new category'), newIcon,
+      function (emoji) { newIcon = emoji; renderCats(); $('picker').close(); },
+      function () { newIcon = '⭐'; renderCats(); $('picker').close(); });
+  };
+  $('addCat').onclick = function () {
+    var name = cleanCatName($('newCatName').value), problem = catProblem(name);
+    if (problem) { show('catMsg', function () { return tr(problem); }); return; }
+    addCat(name, newIcon);
+    if (!saveCats()) {
+      CATEGORIES.pop(); customCats.pop(); delete ICONS[name];
+      show('catMsg', function () { return tr('Could not save the category — browser storage is blocked.'); });
+      return;
+    }
+    show('catMsg', null);
+    $('newCatName').value = ''; newIcon = '⭐';
+    rebuildCategorySelects(); $('category').value = name; updateEmojiBtn(); renderCats(); render();
+  };
+  $('newCatName').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); $('addCat').onclick(); } };
   $('emojiBtn').onclick = openPicker;
   $('category').addEventListener('change', updateEmojiBtn);
   updateEmojiBtn();
@@ -697,7 +814,13 @@
   function note(make) { show('backupMsg', make); }
   function noteText(s) { note(function () { return tr(s); }); }
   function backupText() {
-    var lines = ['EXPENSE BACKUP ' + todayStr(), '', 'EXPENSES', 'date, category, payment, amount, note'];
+    var lines = ['EXPENSE BACKUP ' + todayStr(), ''];
+    if (customCats.length) {
+      lines.push('CATEGORIES');
+      customCats.forEach(function (c) { lines.push(c.name + ', ' + (iconOf(c.name) || c.icon)); });
+      lines.push('');
+    }
+    lines.push('EXPENSES', 'date, category, payment, amount, note');
     expenses.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (x) {
       lines.push([x.date, catPlain(x).replace(/,/g, ' '), x.method, x.amount.toFixed(2), x.note.replace(/[\r\n]+/g, ' ')].join(', '));
     });
@@ -735,7 +858,7 @@
     };
   }
   $('saveFile').onclick = function () {
-    var blob = new Blob([JSON.stringify({ app: 'expense-tracker', version: 1, expenses: expenses, budgets: budgets, income: income, icons: customIcons })], { type: 'application/json' });
+    var blob = new Blob([JSON.stringify({ app: 'expense-tracker', version: 1, expenses: expenses, budgets: budgets, income: income, icons: customIcons, categories: customCats })], { type: 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = 'expense-backup-' + todayStr() + '.json';
     document.body.appendChild(a); a.click(); a.remove();
@@ -769,10 +892,15 @@
       var line = raw.replace(/ /g, ' ').trim();
       if (!line) return;
       var u = line.toUpperCase();
-      if (u === 'EXPENSES' || u === 'BUDGETS' || u === 'INCOME') { section = u; out.found = true; return; }
+      if (u === 'EXPENSES' || u === 'BUDGETS' || u === 'INCOME' || u === 'CATEGORIES') { section = u; out.found = true; return; }
       if (u === 'END OF BACKUP') { section = ''; out.ended = true; return; }
       if (!section || /^date\s*,/i.test(line)) return;
       var p = line.split(',');
+      if (section === 'CATEGORIES') {
+        var cn = cleanCatName(p[0]);
+        if (pick(CATEGORIES, cn) || addCat(cn, (p[1] || '').trim())) out.addedCats = true; else out.bad.push(line);
+        return;
+      }
       if (section === 'EXPENSES') {
         var x = p.length >= 4 && cleanExpense(p[0], p[1], p[2], p[3], p.slice(4).join(',').trim());
         if (x) out.expenses.push(x); else out.bad.push(line);
@@ -826,6 +954,7 @@
   }
   $('restoreNote').onclick = function () {
     var r = parseNote($('noteBox').value);
+    if (r.addedCats) { saveCats(); rebuildCategorySelects(); renderCats(); }
     if (!r.found || (!r.expenses.length && !Object.keys(r.budgets).length && !Object.keys(r.income).length)) {
       noteText('No backup found in that text. Copy the whole note, starting at "EXPENSE BACKUP", and paste it here.');
       return;
@@ -851,6 +980,10 @@
       try { data = JSON.parse(fr.result); } catch (e) {}
       if (!data || data.app !== 'expense-tracker' || !Array.isArray(data.expenses)) { noteText('That is not an expense backup file.'); return; }
       var list = [], skipped = 0;
+      if (Array.isArray(data.categories)) {
+        data.categories.forEach(function (c) { if (c && typeof c.name === 'string') addCat(c.name, c.icon); });
+        saveCats(); rebuildCategorySelects(); renderCats();
+      }
       data.expenses.forEach(function (o) {
         var x = o && cleanExpense(o.date, o.category, o.method, o.amount, o.note, o.label);
         if (!x) { skipped++; return; }
@@ -935,7 +1068,7 @@
       var len = v / total * C;
       var seg = document.createElementNS(SVGNS, 'circle');
       seg.setAttribute('cx', 21); seg.setAttribute('cy', 21); seg.setAttribute('r', R);
-      seg.setAttribute('fill', 'none'); seg.setAttribute('stroke', COLORS[i]); seg.setAttribute('stroke-width', 6);
+      seg.setAttribute('fill', 'none'); seg.setAttribute('stroke', COLORS[i % COLORS.length]); seg.setAttribute('stroke-width', 6);
       seg.setAttribute('stroke-dasharray', len + ' ' + (C - len));
       seg.setAttribute('stroke-dashoffset', -offset);
       seg.setAttribute('transform', 'rotate(-90 21 21)');
@@ -946,7 +1079,7 @@
       offset += len;
 
       var li = document.createElement('li');
-      var sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = COLORS[i];
+      var sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = COLORS[i % COLORS.length];
       var nm = document.createElement('span'); nm.textContent = withIcon(c);
       var am = document.createElement('span'); am.className = 'amt';
       am.textContent = money.format(v) + ' · ' + Math.round(v / total * 100) + '%';
