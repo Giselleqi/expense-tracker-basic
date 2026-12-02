@@ -135,6 +135,7 @@
   <select id="category" title="Category" data-i18n-title="Category"></select>
   <button type="button" id="emojiBtn"></button>
   <select id="method" title="Payment method" data-i18n-title="Payment method"></select>
+  <input type="text" id="otherLabel" placeholder="Describe it (e.g. Pets)" data-i18n-ph="Describe it (e.g. Pets)" maxlength="30" autocomplete="off" style="flex: 1 1 100%" hidden>
   <input type="text" id="note" placeholder="Note (optional)" data-i18n-ph="Note (optional)" autocomplete="off" style="flex: 1 1 100%">
   <label class="file"><span data-i18n="Receipt (optional)">Receipt (optional)</span>
     <input type="file" id="receipt" accept="image/*">
@@ -238,7 +239,7 @@
     'Utilities': '水电网费', 'Entertainment': '娱乐', 'Other': '其他', 'All categories': '全部类别',
     'Cash': '现金', 'Credit card': '信用卡', 'Debit card': '借记卡', 'Bank transfer': '银行转账', 'Mobile pay': '手机支付',
     'Edit emoji': '修改图标', 'Edit the emoji for {c}': '修改“{c}”的图标', 'Choose an emoji for {c}': '为“{c}”选择图标',
-    'Use default': '恢复默认',
+    'Use default': '恢复默认', 'Describe it (e.g. Pets)': '自己写类别名称（例如：宠物）',
     'Switch to light mode': '切换到浅色模式', 'Switch to dark mode': '切换到深色模式',
     'Dashboard': '总览', 'Month': '月份', 'Spending by category': '各类别支出', 'No spending this month': '本月暂无支出',
     'Monthly budgets': '每月预算', 'Spending is for the selected month. Salary and budgets stay the same every month.': '支出按所选月份计算。薪水和预算每个月都相同。',
@@ -319,6 +320,9 @@
   function iconOf(c) { return customIcons[c] || ICONS[c] || ''; }
   // display only: stored data, option values and the CSV keep the plain name
   function withIcon(c) { var i = iconOf(c); return i ? i + ' ' + tr(c) : tr(c); }
+  // an expense in 'Other' can carry its own name; stored data keeps category 'Other' plus label
+  function catText(x) { return x.label ? (iconOf(x.category) ? iconOf(x.category) + ' ' : '') + x.label : withIcon(x.category); }
+  function catPlain(x) { return x.label ? x.category + ': ' + x.label : x.category; }
   var METHODS = ['Cash', 'Credit card', 'Debit card', 'Bank transfer', 'Mobile pay'];
   var MAX_RECEIPT_PX = 1000;
 
@@ -354,6 +358,7 @@
   expenses.forEach(function (x) {
     if (CATEGORIES.indexOf(x.category) < 0) x.category = 'Other';
     x.note = x.note || ''; x.receipt = x.receipt || '';
+    x.label = x.category === 'Other' && typeof x.label === 'string' ? x.label.trim() : '';
   });
 
   // salary and total budget apply to every month; pct, when set, makes the total follow the salary
@@ -396,6 +401,7 @@
     var c = $('category').value;
     $('emojiBtn').textContent = iconOf(c) + ' ' + tr('Edit emoji');
     $('emojiBtn').title = tr('Edit the emoji for {c}', { c: tr(c) });
+    $('otherLabel').hidden = c !== 'Other';
   }
   function refreshIcons() {
     ['category', 'filterCat', 'method'].forEach(function (id) {
@@ -478,7 +484,8 @@
       var rec = {
         id: existing ? existing.id : Date.now() + '-' + Math.random().toString(36).slice(2, 7),
         amount: amount, date: $('date').value, category: $('category').value,
-        method: $('method').value, note: $('note').value.trim(), receipt: receipt
+        method: $('method').value, note: $('note').value.trim(), receipt: receipt,
+        label: $('category').value === 'Other' ? $('otherLabel').value.trim() : ''
       };
       var backup = expenses.slice();
       if (existing) expenses[expenses.indexOf(existing)] = rec; else expenses.push(rec);
@@ -504,6 +511,7 @@
     editingId = x.id;
     $('amount').value = x.amount; $('date').value = x.date; $('category').value = x.category;
     $('method').value = x.method; $('note').value = x.note; $('receipt').value = '';
+    $('otherLabel').value = x.label || '';
     $('removeReceipt').checked = false;
     updateEmojiBtn();
     $('keepWrap').hidden = !x.receipt;
@@ -686,7 +694,7 @@
   function backupText() {
     var lines = ['EXPENSE BACKUP ' + todayStr(), '', 'EXPENSES', 'date, category, payment, amount, note'];
     expenses.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (x) {
-      lines.push([x.date, x.category, x.method, x.amount.toFixed(2), x.note.replace(/[\r\n]+/g, ' ')].join(', '));
+      lines.push([x.date, catPlain(x).replace(/,/g, ' '), x.method, x.amount.toFixed(2), x.note.replace(/[\r\n]+/g, ' ')].join(', '));
     });
     lines.push('', 'BUDGETS');
     CATEGORIES.forEach(function (c) { if (budgets[c] > 0) lines.push(c + ', ' + budgets[c]); });
@@ -734,16 +742,19 @@
     v = String(v).trim().toLowerCase();
     return list.filter(function (x) { return x.toLowerCase() === v; })[0];
   }
-  function cleanExpense(date, category, method, amount, text) {
+  function cleanExpense(date, category, method, amount, text, label) {
     var d = /^(\d{4})-(\d\d?)-(\d\d?)$/.exec(String(date).trim());
     if (!d) return null;
     var t = new Date(+d[1], d[2] - 1, +d[3]);
     var m = pick(METHODS, method), a = String(amount).trim();
     if (t.getMonth() !== d[2] - 1 || !m || !/^\d+(\.\d{1,2})?$/.test(a) || !(+a > 0)) return null;
     if (String(category).trim() === '') return null;
+    var om = /^other\s*:\s*(.+)$/i.exec(String(category).trim());
+    if (om) { category = 'Other'; label = om[1]; }
     return {
       id: Date.now() + '-' + Math.random().toString(36).slice(2, 7),
       date: d[1] + '-' + pad(+d[2]) + '-' + pad(+d[3]), category: pick(CATEGORIES, category) || 'Other',
+      label: pick(CATEGORIES, category) === 'Other' || !pick(CATEGORIES, category) ? String(label || '').trim().slice(0, 30) : '',
       method: m, amount: +a, note: String(text || '').trim(), receipt: ''
     };
   }
@@ -770,7 +781,7 @@
     });
     return out;
   }
-  function keyOf(x) { return [x.date, x.category, x.method, x.amount.toFixed(2), x.note].join('|'); }
+  function keyOf(x) { return [x.date, catPlain(x), x.method, x.amount.toFixed(2), x.note].join('|'); }
   // adds what is missing; never overwrites or duplicates what is already here
   function mergeBackup(incoming, newBudgets, newIncome) {
     var before = expenses.slice(), oldBudgets = JSON.stringify(budgets), oldIncome = JSON.stringify(income);
@@ -836,7 +847,7 @@
       if (!data || data.app !== 'expense-tracker' || !Array.isArray(data.expenses)) { noteText('That is not an expense backup file.'); return; }
       var list = [], skipped = 0;
       data.expenses.forEach(function (o) {
-        var x = o && cleanExpense(o.date, o.category, o.method, o.amount, o.note);
+        var x = o && cleanExpense(o.date, o.category, o.method, o.amount, o.note, o.label);
         if (!x) { skipped++; return; }
         if (typeof o.id === 'string') x.id = o.id;
         if (typeof o.receipt === 'string' && o.receipt.indexOf('data:image/') === 0) x.receipt = o.receipt;
@@ -881,7 +892,7 @@
     say('');
     var lines = [['Date', 'Category', 'Payment method', 'Amount', 'Note', 'Receipt attached'].join(',')];
     rows.forEach(function (x) {
-      lines.push([x.date, csvCell(x.category), csvCell(x.method), x.amount.toFixed(2), csvCell(x.note), x.receipt ? 'Yes' : 'No'].join(','));
+      lines.push([x.date, csvCell(catPlain(x)), csvCell(x.method), x.amount.toFixed(2), csvCell(x.note), x.receipt ? 'Yes' : 'No'].join(','));
     });
     var blob = new Blob(['﻿' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
     var a = document.createElement('a');
@@ -1107,9 +1118,9 @@
         li.appendChild(im);
       }
       var main = document.createElement('div'); main.className = 'main';
-      var l1 = document.createElement('div'); l1.className = 'line1'; l1.textContent = x.note || withIcon(x.category);
+      var l1 = document.createElement('div'); l1.className = 'line1'; l1.textContent = x.note || catText(x);
       var meta = document.createElement('div'); meta.className = 'meta';
-      meta.textContent = x.date + ' · ' + withIcon(x.category) + ' · ' + tr(x.method);
+      meta.textContent = x.date + ' · ' + catText(x) + ' · ' + tr(x.method);
       main.appendChild(l1); main.appendChild(meta);
       var amt = document.createElement('div'); amt.className = 'amount'; amt.textContent = money.format(x.amount);
       var act = document.createElement('div'); act.className = 'actions';
