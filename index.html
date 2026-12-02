@@ -108,7 +108,7 @@
   #form > #emojiBtn { flex: 0 0 auto; font-size: 12px; padding: 4px 8px; }
   #picker { width: 340px; }
   #pickerTitle { margin: 0 0 10px; text-align: center; font-weight: 600; }
-  #emojiGrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  #emojiGrid { max-height: 50vh; overflow-y: auto; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
   #emojiGrid button { font-size: 22px; padding: 6px 0; line-height: 1.3; }
   #emojiGrid button[aria-pressed="true"] { outline: 2px solid var(--fg); }
   .pickbar { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
@@ -311,7 +311,12 @@
   var EMOJIS = ['🍽️', '🍔', '🍜', '☕', '🍰', '🛒', '🚗', '🚕', '🚌', '✈️', '⛽', '🚲',
                 '🛍️', '👗', '👟', '💄', '🎁', '📱', '💊', '🏥', '🦷', '🏋️', '🧘', '❤️',
                 '🏠', '🛋️', '🔧', '💡', '💧', '📶', '🎬', '🎮', '🎵', '⚽', '🏖️', '🎉',
-                '📚', '🎓', '👶', '🐶', '🐱', '💼', '💰', '💳', '🧾', '📦', '⭐', '🌸'];
+                '📚', '🎓', '👶', '🐶', '🐱', '💼', '💰', '💳', '🧾', '📦', '⭐', '🌸',
+                '🍕', '🍣', '🥗', '🍺', '🍷', '🥐', '🍦', '🍎', '🥤', '🍳', '🥩', '🧋',
+                '🚇', '🚆', '🛵', '🚖', '🅿️', '🛫', '🏨', '⛱️', '🗺️', '🧳', '🚢', '🏍️',
+                '👔', '👜', '⌚', '🕶️', '💍', '🧴', '🪥', '🧼', '🛏️', '🧹', '🔑', '🖥️',
+                '💻', '🎧', '📷', '🎨', '🎤', '🏀', '🏊', '⛳', '🎳', '🎲', '📖', '✏️',
+                '🌳', '🌱', '🪴', '🐟', '🐾', '🎂', '💐', '🕯️', '🧸', '📮', '💸', '🏦'];
   var customIcons = {}; // {category: emoji} chosen by this user
   try {
     var savedIcons = JSON.parse(localStorage.getItem('basic_icons')) || {};
