@@ -264,10 +264,8 @@
     'Use default': '恢复默认', 'Describe it (e.g. Pets)': '自己写类别名称（例如：宠物）',
     '➕ New category…': '➕ 新建类别',
     'Refund': '退款', 'Refund an expense': '退款', 'Edit refund': '编辑退款', 'Add refund': '添加退款',
-    'Refunding: {what} · {amount}. You can refund up to {left}.': '退款对象：{what} · {amount}。最多可退 {left}。',
+    'Refunding: {what} · {amount}': '退款对象：{what} · {amount}',
     'Refund of {what}': '退款：{what}', '{amount} refunded': '已退款 {amount}',
-    'Refund cannot be more than {amount}.': '退款不能超过 {amount}。',
-    'This expense already has {amount} refunded, so its amount cannot be lower.': '这笔支出已退款 {amount}，金额不能低于此数。',
     'Delete this expense and its refunds?': '确定删除这笔支出及其退款吗？', 'Delete this refund?': '确定删除这笔退款吗？', 'Remove category': '删除类别', 'Choose or add a category first.': '请先选择或添加类别。', 'New category name (e.g. Pets)': '新类别名称（例如：宠物）', 'New category name': '新类别名称',
     '+ Add category': '+ 添加类别', 'Remove {c}': '删除“{c}”', 'Choose an emoji for the new category': '为新类别选择图标',
     'Remove category {c}? Its expenses move to Other.': '删除类别“{c}”？该类别的支出会移到“其他”。',
@@ -354,7 +352,8 @@
                 '👔', '👜', '⌚', '🕶️', '💍', '🧴', '🪥', '🧼', '🛏️', '🧹', '🔑', '🖥️',
                 '💻', '🎧', '📷', '🎨', '🎤', '🏀', '🏊', '⛳', '🎳', '🎲', '📖', '✏️',
                 '🌳', '🌱', '🪴', '🐟', '🐾', '🎂', '💐', '🕯️', '🧸', '📮', '💸', '🏦',
-                '🏪', '🏬', '🧺', '🏷️', '👕', '👖', '🧥', '👠', '🎒', '💎', '🧢', '🪞', '🏧', '🎽'];
+                '🏪', '🏬', '🧺', '🏷️', '👕', '👖', '🧥', '👠', '🎒', '💎', '🧢', '🪞', '🏧', '🎽',
+                '💇', '💇‍♂️', '💇‍♀️', '✂️', '💈', '🪒', '💅', '💆', '🧔', '🧑‍🦲', '🧖', '🚿'];
   // categories the user added: [{name, icon}], saved under basic_cats
   var customCats = [], MAX_CUSTOM = 12;
   var showOther = false;
@@ -608,9 +607,7 @@
     var o = refund && refund.orig;
     $('refundInfo').hidden = !o;
     if (!o) return;
-    var left = Math.round((o.amount - refundedOn(o.id, editingId)) * 100) / 100;
-    $('refundInfo').textContent = tr('Refunding: {what} · {amount}. You can refund up to {left}.',
-      { what: describe(o), amount: money.format(o.amount), left: money.format(left) });
+    $('refundInfo').textContent = tr('Refunding: {what} · {amount}', { what: describe(o), amount: money.format(o.amount) });
   }
   function labelForm() {
     if (refund) {
@@ -642,11 +639,6 @@
     var amount = Math.round(parseFloat($('amount').value) * 100) / 100;
     if (!(amount > 0)) { say('Enter an amount greater than 0.'); return; }
     var existing = editingId && expenses.filter(function (x) { return x.id === editingId; })[0];
-    var already = existing ? refundedOn(existing.id) : 0;
-    if (already > amount) {
-      show('msg', function () { return tr('This expense already has {amount} refunded, so its amount cannot be lower.', { amount: money.format(already) }); });
-      return;
-    }
     var file = $('receipt').files[0];
     if (file && file.type.indexOf('image/') !== 0) { say('Receipt must be an image file.'); return; }
 
@@ -685,13 +677,6 @@
     if (!(amount > 0)) { say('Enter an amount greater than 0.'); return; }
     var o = refund.orig, existing = editingId && findExp(editingId), base = o || existing;
     if (!base) return;
-    if (o) {
-      var left = Math.round((o.amount - refundedOn(o.id, editingId)) * 100) / 100;
-      if (amount > left) {
-        show('msg', function () { return tr('Refund cannot be more than {amount}.', { amount: money.format(left) }); });
-        return;
-      }
-    }
     var rec = {
       id: existing ? existing.id : Date.now() + '-' + Math.random().toString(36).slice(2, 7),
       amount: -amount, date: $('date').value, category: base.category, label: base.label || '',
@@ -707,7 +692,7 @@
     stopReading(); touched = {};
     refund = { orig: o }; editingId = null;
     var left = Math.round((o.amount - refundedOn(o.id)) * 100) / 100;
-    $('amount').value = left.toFixed(2); $('date').value = todayStr(); $('note').value = '';
+    $('amount').value = left > 0 ? left.toFixed(2) : ''; $('date').value = todayStr(); $('note').value = '';
     $('receipt').value = ''; $('removeReceipt').checked = false; $('keepWrap').hidden = true;
     say(''); labelForm(); $('cancel').hidden = false;
     $('form').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1384,7 +1369,7 @@
         saveAll(); render();
       };
       act.appendChild(ed);
-      if (!back && x.amount - refunded > 0) {
+      if (!back) {
         var rf = document.createElement('button'); rf.textContent = tr('Refund'); rf.onclick = function () { startRefund(x); };
         act.appendChild(rf);
       }
