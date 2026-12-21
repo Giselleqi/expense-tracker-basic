@@ -102,6 +102,7 @@
   #form.refunding #method, #form.refunding #otherLabel, #form.refunding label.file, #form.refunding #ocr { display: none !important; }
   #refundInfo { flex: 1 1 100%; font-size: 14px; color: var(--muted); margin: 0; }
   #refundInfo[hidden] { display: none; }
+  #refundPick[hidden] { display: none; }
   .items .actions { display: flex; gap: 6px; flex: none; }
   .items .actions button { padding: 4px 8px; font-size: 14px; }
   .thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); cursor: pointer; flex: none; }
@@ -142,6 +143,7 @@
 <h2 id="formTitle">Log an expense</h2>
 <form id="form" class="row">
   <div id="refundInfo" hidden></div>
+  <select id="refundPick" hidden title="Choose the expense to refund" data-i18n-title="Choose the expense to refund" style="flex: 1 1 100%"></select>
   <input type="number" id="amount" placeholder="Amount" data-i18n-ph="Amount" data-i18n-title="Amount" min="0.01" step="0.01" required inputmode="decimal" title="Amount">
   <input type="date" id="date" required title="Date" data-i18n-title="Date">
   <select id="category" title="Category" data-i18n-title="Category"></select>
@@ -265,6 +267,7 @@
     'Use default': '恢复默认', 'Describe it (e.g. Pets)': '自己写类别名称（例如：宠物）',
     '➕ New category…': '➕ 新建类别',
     'Spent {spent} − Refunded {back} = Net {net}': '已支出 {spent} − 已退款 {back} = 净支出 {net}',
+    '↩ Refund…': '↩ 退款…', 'Choose the expense to refund': '选择要退款的支出', 'There is no expense to refund yet.': '还没有可退款的支出。',
     'Refund': '退款', 'Refund an expense': '退款', 'Edit refund': '编辑退款', 'Add refund': '添加退款',
     'Refunding: {what} · {amount}': '退款对象：{what} · {amount}',
     'Refund of {what}': '退款：{what}', '{amount} refunded': '已退款 {amount}',
@@ -359,6 +362,7 @@
   // categories the user added: [{name, icon}], saved under basic_cats
   var customCats = [], MAX_CUSTOM = 12;
   var showOther = false;
+  var REFUND = '__refund__'; // the dropdown's "record a refund" choice
   var NEW = '__new__', newIcon = '⭐'; // NEW is the dropdown's "add a category" choice
   function cleanCatName(n) { return String(n || '').replace(/\s+/g, ' ').trim(); }
   function catProblem(n) {
@@ -495,7 +499,7 @@
   }
   function refreshIcons() {
     ['category', 'filterCat', 'dashCat', 'method'].forEach(function (id) {
-      Array.prototype.forEach.call($(id).options, function (o) { o.textContent = o.value === NEW ? tr('➕ New category…') : o.value ? withIcon(o.value) : tr('All categories'); });
+      Array.prototype.forEach.call($(id).options, function (o) { o.textContent = o.value === NEW ? tr('➕ New category…') : o.value === REFUND ? tr('↩ Refund…') : o.value ? withIcon(o.value) : tr('All categories'); });
     });
     updateEmojiBtn();
   }
@@ -527,6 +531,8 @@
   function addNewOption() {
     var o = document.createElement('option'); o.value = NEW; o.textContent = tr('➕ New category…');
     $('category').appendChild(o);
+    var r = document.createElement('option'); r.value = REFUND; r.textContent = tr('↩ Refund…');
+    $('category').appendChild(r);
   }
   function rebuildCategorySelects() {
     ['category', 'filterCat', 'dashCat'].forEach(function (id) {
@@ -604,10 +610,25 @@
   var editingId = null;
   var refund = null; // set while the form is recording a refund: { orig: the expense being refunded, or null if it is gone }
   function describe(x) { return x.note || catText(x); }
+  function fillRefundPick() {
+    var sel = $('refundPick'), keep = sel.value;
+    sel.textContent = '';
+    var first = document.createElement('option'); first.value = ''; first.textContent = tr('Choose the expense to refund'); sel.appendChild(first);
+    expenses.filter(function (x) { return !isRefund(x); })
+      .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }).slice(0, 100)
+      .forEach(function (x) {
+        var o = document.createElement('option'); o.value = x.id;
+        o.textContent = x.date + ' · ' + describe(x) + ' · ' + money.format(x.amount); sel.appendChild(o);
+      });
+    sel.value = keep;
+  }
   function updateRefundInfo() {
     $('form').classList.toggle('refunding', !!refund);
+    var picking = !!(refund && refund.pick);
+    $('refundPick').hidden = !picking;
+    if (picking) fillRefundPick();
     var o = refund && refund.orig;
-    $('refundInfo').hidden = !o;
+    $('refundInfo').hidden = !o || picking;
     if (!o) return;
     $('refundInfo').textContent = tr('Refunding: {what} · {amount}', { what: describe(o), amount: money.format(o.amount) });
   }
@@ -678,7 +699,7 @@
     var amount = Math.round(parseFloat($('amount').value) * 100) / 100;
     if (!(amount > 0)) { say('Enter an amount greater than 0.'); return; }
     var o = refund.orig, existing = editingId && findExp(editingId), base = o || existing;
-    if (!base) return;
+    if (!base) { say('Choose the expense to refund'); return; }
     var rec = {
       id: existing ? existing.id : Date.now() + '-' + Math.random().toString(36).slice(2, 7),
       amount: -amount, date: $('date').value, category: base.category, label: base.label || '',
@@ -690,6 +711,28 @@
     if (!saveAll()) { expenses = backup; say('Could not save — browser storage is full or blocked. Try a smaller receipt image.'); return; }
     resetForm(); render();
   }
+  function startRefundPick() {
+    $('category').selectedIndex = 0; updateEmojiBtn();
+    if (!expenses.some(function (x) { return !isRefund(x); })) { say('There is no expense to refund yet.'); return; }
+    stopReading(); touched = {};
+    refund = { orig: null, pick: true }; editingId = null;
+    $('refundPick').value = ''; $('amount').value = ''; $('date').value = todayStr(); $('note').value = '';
+    $('receipt').value = ''; $('removeReceipt').checked = false; $('keepWrap').hidden = true;
+    say(''); labelForm(); $('cancel').hidden = false;
+    $('refundPick').focus();
+  }
+  $('refundPick').onchange = function () {
+    var o = findExp($('refundPick').value) || null;
+    if (!refund) return;
+    refund.orig = o;
+    if (o) {
+      var left = Math.round((o.amount - refundedOn(o.id)) * 100) / 100;
+      $('amount').value = left > 0 ? left.toFixed(2) : '';
+      $('amount').focus();
+    }
+    updateRefundInfo();
+  };
+  $('category').addEventListener('change', function () { if ($('category').value === REFUND) startRefundPick(); });
   function startRefund(o) {
     stopReading(); touched = {};
     refund = { orig: o }; editingId = null;
