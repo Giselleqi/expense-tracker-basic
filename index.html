@@ -56,12 +56,24 @@
   .legend .amt { margin-left: auto; color: var(--muted); white-space: nowrap; }
 
   /* budgets */
-  #budgetBox { margin-top: 32px; }
-  #budgetBox summary { display: flex; align-items: center; gap: 8px; padding: 12px; background: var(--btn); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; list-style: none; }
-  #budgetBox summary::-webkit-details-marker { display: none; }
-  #budgetBox summary::before { content: '▸'; color: var(--muted); }
-  #budgetBox[open] summary::before { content: '▾'; }
-  #budgetBox h2 { margin: 0; }
+  #budgetBox, #backupBox { margin-top: 32px; }
+  #budgetBox summary, #backupBox summary { display: flex; align-items: center; gap: 8px; padding: 12px; background: var(--btn); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; list-style: none; }
+  #budgetBox summary::-webkit-details-marker, #backupBox summary::-webkit-details-marker { display: none; }
+  #budgetBox summary::before, #backupBox summary::before { content: '▸'; color: var(--muted); }
+  #budgetBox[open] summary::before, #backupBox[open] summary::before { content: '▾'; }
+  #budgetBox h2, #backupBox h2 { margin: 0; }
+  #backupBox .hint { margin: 10px 0 8px; }
+  #backupBox h3 { font-size: 15px; margin: 18px 0 8px; }
+  #monthBreak .refund { color: var(--ok); }
+  #ocr:empty { display: none; }
+  label.file { cursor: pointer; }
+  #receiptText { text-decoration: underline dotted; text-underline-offset: 3px; }
+  .items .actions { position: relative; }
+  .items .rowmenu { position: absolute; right: 0; top: 100%; z-index: 10; background: var(--field); border: 1px solid var(--border); border-radius: 6px; padding: 4px; display: flex; flex-direction: column; gap: 2px; min-width: 120px; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
+  .items .rowmenu[hidden] { display: none; }
+  .items .actions .rowmenu button { border: 0; background: none; text-align: left; padding: 8px 10px; font-size: 15px; }
+  .items .actions .rowmenu button.danger { color: var(--over); }
+  ul.items li.sub { padding-left: 28px; }
   #budgetStatus { margin-left: auto; font-size: 13px; color: var(--muted); text-align: right; }
   #budgetStatus.over { color: var(--over); }
   #budgetBox .hint { margin: 10px 0 0; }
@@ -111,7 +123,7 @@
   dialog { background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 8px; max-width: 94vw; padding: 12px; }
   dialog img { max-width: 100%; max-height: 75vh; display: block; margin: 0 auto 8px; }
   dialog::backdrop { background: rgba(0,0,0,.5); }
-  #form > #emojiBtn { flex: 0 0 auto; font-size: 12px; padding: 4px 8px; }
+  #form > #emojiBtn { flex: 0 0 auto; font-size: 18px; padding: 4px 10px; }
   #form > #delCat { flex: 0 0 auto; font-size: 12px; padding: 4px 8px; }
   #newCatRow { flex: 1 1 100%; display: flex; gap: 8px; align-items: center; }
   #newCatRow[hidden] { display: none; }
@@ -158,10 +170,10 @@
   </div>
   <input type="text" id="otherLabel" placeholder="Describe it (e.g. Pets)" data-i18n-ph="Describe it (e.g. Pets)" maxlength="30" autocomplete="off" style="flex: 1 1 100%" hidden>
   <input type="text" id="note" placeholder="Note (optional)" data-i18n-ph="Note (optional)" autocomplete="off" style="flex: 1 1 100%">
-  <label class="file"><span data-i18n="Receipt (optional)">Receipt (optional)</span>
-    <input type="file" id="receipt" accept="image/*">
-    <span id="keepWrap" hidden><label><input type="checkbox" id="removeReceipt"> <span data-i18n="Remove current receipt">Remove current receipt</span></label></span>
+  <label class="file" title="Add a receipt photo and the details are filled in for you to check." data-i18n-title="Add a receipt photo and the details are filled in for you to check."><span id="receiptText"></span>
+    <input type="file" id="receipt" accept="image/*" hidden>
   </label>
+  <span id="keepWrap" hidden style="flex: 1 1 100%; font-size: 14px; color: var(--muted)"><label><input type="checkbox" id="removeReceipt"> <span data-i18n="Remove current receipt">Remove current receipt</span></label></span>
   <div id="ocr" class="hint" role="status"></div>
   <button type="submit" id="submit">Add</button>
   <button type="button" id="cancel" hidden data-i18n="Cancel">Cancel</button>
@@ -219,21 +231,23 @@
 <div class="filtertotal" id="filterTotal"></div>
 <ul class="items" id="list"></ul>
 
-<h2 data-i18n="Backup">Backup</h2>
-<p class="hint" data-i18n="Your expenses stay in this browser. Save a copy so you can get them back if the browser is cleared or you change phones.">Your expenses stay in this browser. Save a copy so you can get them back if the browser is cleared or you change phones.</p>
-<div class="row">
-  <button type="button" id="copyNote" data-i18n="Copy to notes">Copy to notes</button>
-  <button type="button" id="shareNote" hidden data-i18n="Share">Share</button>
-  <button type="button" id="saveFile" data-i18n="Download file with receipts">Download file with receipts</button>
-</div>
-<h2 data-i18n="Restore">Restore</h2>
-<textarea id="noteBox" rows="5" placeholder="Paste your saved note here" data-i18n-ph="Paste your saved note here" aria-label="Saved note" data-i18n-aria="Saved note"></textarea>
-<div class="row">
-  <button type="button" id="restoreNote" data-i18n="Restore my expenses">Restore my expenses</button>
-  <button type="button" id="restoreFileBtn" data-i18n="Restore from backup file">Restore from backup file</button>
-  <input type="file" id="restoreFile" accept=".json,application/json" hidden>
-</div>
-<div class="hint" id="backupMsg" role="status"></div>
+<details id="backupBox">
+  <summary><h2 data-i18n="Backup & restore">Backup &amp; restore</h2></summary>
+  <p class="hint" data-i18n="Your expenses stay in this browser. Save a copy so you can get them back if the browser is cleared or you change phones.">Your expenses stay in this browser. Save a copy so you can get them back if the browser is cleared or you change phones.</p>
+  <div class="row">
+    <button type="button" id="copyNote" data-i18n="Copy to notes">Copy to notes</button>
+    <button type="button" id="shareNote" hidden data-i18n="Share">Share</button>
+    <button type="button" id="saveFile" data-i18n="Download file with receipts">Download file with receipts</button>
+  </div>
+  <h3 data-i18n="Restore">Restore</h3>
+  <textarea id="noteBox" rows="5" placeholder="Paste your saved note here" data-i18n-ph="Paste your saved note here" aria-label="Saved note" data-i18n-aria="Saved note"></textarea>
+  <div class="row">
+    <button type="button" id="restoreNote" data-i18n="Restore my expenses">Restore my expenses</button>
+    <button type="button" id="restoreFileBtn" data-i18n="Restore from backup file">Restore from backup file</button>
+    <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+  </div>
+  <div class="hint" id="backupMsg" role="status"></div>
+</details>
 
 <p id="insight" aria-live="polite"></p>
 
@@ -266,8 +280,9 @@
     'Edit emoji': '修改图标', 'Edit the emoji for {c}': '修改“{c}”的图标', 'Choose an emoji for {c}': '为“{c}”选择图标',
     'Use default': '恢复默认', 'Describe it (e.g. Pets)': '自己写类别名称（例如：宠物）',
     '➕ New category…': '➕ 新建类别',
-    'Spent {spent} − Refunded {back} = Net {net}': '已支出 {spent} − 已退款 {back} = 净支出 {net}',
     '↩ Refund…': '↩ 退款…', 'Choose the expense to refund': '选择要退款的支出', 'There is no expense to refund yet.': '还没有可退款的支出。',
+    'Add receipt photo (optional)': '添加收据照片（可选）', 'Backup & restore': '备份与恢复', 'More': '更多',
+    'Spent {amount}': '已支出 {amount}', 'Refunded {amount}': '已退款 {amount}',
     'Refund': '退款', 'Refund an expense': '退款', 'Edit refund': '编辑退款', 'Add refund': '添加退款',
     'Refunding: {what} · {amount}': '退款对象：{what} · {amount}',
     'Refund of {what}': '退款：{what}', '{amount} refunded': '已退款 {amount}',
@@ -493,7 +508,7 @@
     $('delCat').textContent = '✕ ' + tr('Remove category');
     $('newCatIcon').textContent = newIcon; $('newCatIcon').title = tr('Edit emoji');
     if (adding) { $('otherLabel').hidden = true; $('newCatName').focus(); return; }
-    $('emojiBtn').textContent = iconOf(c) + ' ' + tr('Edit emoji');
+    $('emojiBtn').textContent = '🙂';
     $('emojiBtn').title = tr('Edit the emoji for {c}', { c: tr(c) });
     $('otherLabel').hidden = c !== 'Other';
   }
@@ -632,7 +647,12 @@
     if (!o) return;
     $('refundInfo').textContent = tr('Refunding: {what} · {amount}', { what: describe(o), amount: money.format(o.amount) });
   }
+  function updateReceiptLabel() {
+    var f = $('receipt').files[0];
+    $('receiptText').textContent = '📎 ' + (f ? f.name : tr('Add receipt photo (optional)'));
+  }
   function labelForm() {
+    updateReceiptLabel();
     if (refund) {
       $('submit').textContent = tr(editingId ? 'Save' : 'Add refund');
       $('formTitle').textContent = tr(editingId ? 'Edit refund' : 'Refund an expense');
@@ -775,7 +795,7 @@
   var OCR_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   // fingerprint of that exact file: the browser refuses to run it if even one byte differs
   var OCR_SHA384 = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
-  function ocrHint() { return tr('Add a receipt photo and the details are filled in for you to check.'); }
+  function ocrHint() { return ''; } // the explanation is the receipt link's tooltip, so the line stays empty until something happens
   var readToken = 0;   // bumping this makes any read in progress irrelevant
   var touched = {};    // fields the user set themselves are never overwritten
   var ocrLoading = null;
@@ -909,6 +929,7 @@
     return filled;
   }
   $('receipt').onchange = function () {
+    updateReceiptLabel();
     var file = $('receipt').files[0], token = ++readToken;
     if (!file || file.type.indexOf('image/') !== 0) { show('ocr', ocrHint); return; }
     if (editingId) { show('ocr', function () { return tr('Receipt will be attached. Your saved details are unchanged.'); }); return; }
@@ -1184,9 +1205,12 @@
     $('monthSub').textContent = countText(inMonth);
     // the big number is net spending; when there are refunds, show how it is made up
     var spentGross = sumRaw(inMonth.filter(function (x) { return !isRefund(x); })), backTotal = -sumRaw(inMonth.filter(isRefund));
-    $('monthBreak').textContent = backTotal
-      ? tr('Spent {spent} − Refunded {back} = Net {net}', { spent: money.format(spentGross), back: money.format(backTotal), net: money.format(total) })
-      : '';
+    var mb = $('monthBreak'); mb.textContent = '';
+    if (backTotal) {
+      mb.appendChild(document.createTextNode(tr('Spent {amount}', { amount: money.format(spentGross) }) + ' · '));
+      var rb = document.createElement('span'); rb.className = 'refund';
+      rb.textContent = tr('Refunded {amount}', { amount: money.format(backTotal) }); mb.appendChild(rb);
+    }
 
     var byCat = {};
     CATEGORIES.forEach(function (c) { byCat[c] = sum(inMonthAll.filter(function (x) { return x.category === c; })); });
@@ -1389,8 +1413,18 @@
       e.textContent = tr(expenses.length ? 'No expenses match these filters' : 'No expenses yet');
       ul.appendChild(e); return;
     }
+    // a refund is shown right under the expense it belongs to, when both are in view
+    var shownIds = {}, byOrig = {}, grouped = {}, ordered = [];
+    rows.forEach(function (x) { if (!isRefund(x)) shownIds[x.id] = true; });
+    rows.forEach(function (x) { if (isRefund(x) && shownIds[x.refundOf]) { (byOrig[x.refundOf] = byOrig[x.refundOf] || []).push(x); grouped[x.id] = true; } });
     rows.forEach(function (x) {
+      if (grouped[x.id]) return;
+      ordered.push(x);
+      (byOrig[x.id] || []).forEach(function (r) { ordered.push(r); });
+    });
+    ordered.forEach(function (x) {
       var li = document.createElement('li');
+      if (grouped[x.id]) li.className = 'sub';
       if (x.receipt) {
         var im = document.createElement('img'); im.className = 'thumb'; im.src = x.receipt; im.alt = tr('Receipt'); im.title = tr('View receipt');
         im.onclick = function () { $('viewerImg').src = x.receipt; $('viewer').showModal(); };
@@ -1402,32 +1436,51 @@
       var l1 = document.createElement('div'); l1.className = 'line1';
       l1.textContent = back ? '↩ ' + (x.note || tr('Refund')) : x.note || catText(x);
       var meta = document.createElement('div'); meta.className = 'meta';
-      meta.textContent = x.date + ' · ' + catText(x) + ' · ' + tr(x.method) +
+      meta.textContent = grouped[x.id] ? x.date : x.date + ' · ' + catText(x) + ' · ' + tr(x.method) +
         (orig ? ' · ' + tr('Refund of {what}', { what: describe(orig) }) : '') +
         (refunded > 0 ? ' · ' + tr('{amount} refunded', { amount: money.format(refunded) }) : '');
       main.appendChild(l1); main.appendChild(meta);
       var amt = document.createElement('div'); amt.className = 'amount' + (back ? ' refund' : '');
       amt.textContent = back ? '+' + money.format(-x.amount) : money.format(x.amount);
       var act = document.createElement('div'); act.className = 'actions';
-      var ed = document.createElement('button'); ed.textContent = tr('Edit'); ed.onclick = function () { startEdit(x); };
-      var del = document.createElement('button'); del.textContent = '✕'; del.title = tr('Delete'); del.setAttribute('aria-label', tr('Delete expense'));
-      del.onclick = function () {
+      var more = document.createElement('button'); more.type = 'button'; more.textContent = '⋯';
+      more.title = tr('More'); more.setAttribute('aria-label', tr('More'));
+      more.setAttribute('aria-haspopup', 'true'); more.setAttribute('aria-expanded', 'false');
+      var menu = document.createElement('div'); menu.className = 'rowmenu'; menu.hidden = true;
+      function item(label, fn, danger) {
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+        if (danger) b.className = 'danger';
+        b.onclick = function () { closeMenus(); fn(); };
+        menu.appendChild(b);
+      }
+      item(tr('Edit'), function () { startEdit(x); });
+      if (!back) item(tr('Refund'), function () { startRefund(x); });
+      item(tr('Delete'), function () {
         var linked = expenses.some(function (y) { return y.refundOf === x.id; });
         if (!confirm(tr(linked ? 'Delete this expense and its refunds?' : back ? 'Delete this refund?' : 'Delete this expense?'))) return;
         expenses = expenses.filter(function (y) { return y !== x && y.refundOf !== x.id; });
         if (editingId === x.id || (refund && refund.orig && refund.orig.id === x.id)) resetForm();
         saveAll(); render();
+      }, true);
+      more.onclick = function (e) {
+        e.stopPropagation();
+        var wasClosed = menu.hidden;
+        closeMenus();
+        menu.hidden = !wasClosed; more.setAttribute('aria-expanded', String(wasClosed));
       };
-      act.appendChild(ed);
-      if (!back) {
-        var rf = document.createElement('button'); rf.textContent = tr('Refund'); rf.onclick = function () { startRefund(x); };
-        act.appendChild(rf);
-      }
-      act.appendChild(del);
+      act.appendChild(more); act.appendChild(menu);
       li.appendChild(main); li.appendChild(amt); li.appendChild(act);
       ul.appendChild(li);
     });
   }
+  function closeMenus() {
+    Array.prototype.forEach.call(document.querySelectorAll('.rowmenu'), function (m) {
+      m.hidden = true;
+      if (m.previousSibling) m.previousSibling.setAttribute('aria-expanded', 'false');
+    });
+  }
+  document.addEventListener('click', closeMenus);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenus(); });
 
   function render() { renderDashboard(); renderList(); }
 
