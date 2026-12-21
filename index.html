@@ -171,6 +171,7 @@
 <h2 data-i18n="Dashboard">Dashboard</h2>
 <div class="stats">
   <input type="month" id="month" title="Month" data-i18n-title="Month" style="flex: none">
+  <select id="dashCat" title="Category filter" data-i18n-title="Category filter" style="flex: none"></select>
   <div>
     <div class="total" id="monthTotal">$0.00</div>
     <div class="sub" id="monthSub"></div>
@@ -474,6 +475,7 @@
   addNewOption();
   fillSelect($('method'), METHODS);
   fillSelect($('filterCat'), CATEGORIES, 'All categories');
+  fillSelect($('dashCat'), CATEGORIES, 'All categories');
   $('date').value = todayStr();
   $('month').value = todayStr().slice(0, 7);
 
@@ -491,7 +493,7 @@
     $('otherLabel').hidden = c !== 'Other';
   }
   function refreshIcons() {
-    ['category', 'filterCat', 'method'].forEach(function (id) {
+    ['category', 'filterCat', 'dashCat', 'method'].forEach(function (id) {
       Array.prototype.forEach.call($(id).options, function (o) { o.textContent = o.value === NEW ? tr('➕ New category…') : o.value ? withIcon(o.value) : tr('All categories'); });
     });
     updateEmojiBtn();
@@ -526,11 +528,11 @@
     $('category').appendChild(o);
   }
   function rebuildCategorySelects() {
-    ['category', 'filterCat'].forEach(function (id) {
+    ['category', 'filterCat', 'dashCat'].forEach(function (id) {
       var sel = $(id), v = sel.value;
       sel.textContent = '';
-      fillSelect(sel, id === 'filterCat' ? CATEGORIES : CATEGORIES.filter(function (c) { return showOther || c !== 'Other'; }),
-        id === 'filterCat' ? 'All categories' : null);
+      fillSelect(sel, id !== 'category' ? CATEGORIES : CATEGORIES.filter(function (c) { return showOther || c !== 'Other'; }),
+        id !== 'category' ? 'All categories' : null);
       if (id === 'category') addNewOption();
       sel.value = CATEGORIES.indexOf(v) >= 0 ? v : (id === 'category' ? 'Food' : '');
     });
@@ -1115,6 +1117,7 @@
   ['from', 'to', 'filterCat'].forEach(function (id) { $(id).onchange = renderList; });
   $('clear').onclick = function () { $('from').value = ''; $('to').value = ''; $('filterCat').value = ''; renderList(); };
   $('month').onchange = function () { if (!$('month').value) $('month').value = todayStr().slice(0, 7); renderDashboard(); };
+  $('dashCat').onchange = renderDashboard;
 
   // ---- CSV export (respects the current filters) ----
   function csvCell(v) {
@@ -1143,13 +1146,15 @@
   var monthByCat = {}; // spending per category in the selected month
   function renderDashboard() {
     var m = $('month').value;
-    var inMonth = expenses.filter(function (x) { return x.date.slice(0, 7) === m; });
+    var inMonthAll = expenses.filter(function (x) { return x.date.slice(0, 7) === m; }), dc = $('dashCat').value;
+    // with a category chosen, the total, count and chart slice show only that category; budgets below still cover every category
+    var inMonth = dc ? inMonthAll.filter(function (x) { return x.category === dc; }) : inMonthAll;
     var total = sum(inMonth);
     $('monthTotal').textContent = money.format(total);
     $('monthSub').textContent = countText(inMonth);
 
     var byCat = {};
-    CATEGORIES.forEach(function (c) { byCat[c] = sum(inMonth.filter(function (x) { return x.category === c; })); });
+    CATEGORIES.forEach(function (c) { byCat[c] = sum(inMonthAll.filter(function (x) { return x.category === c; })); });
     // the donut shows only categories with net spending, so refunds never make a slice negative
     var gross = sum(CATEGORIES.map(function (c) { return { amount: Math.max(0, byCat[c]) }; }));
 
@@ -1164,7 +1169,7 @@
     svg.appendChild(ring);
     CATEGORIES.forEach(function (c, i) {
       var v = byCat[c];
-      if (!(v > 0)) return;
+      if (!(v > 0) || (dc && c !== dc)) return;
       var len = v / gross * C;
       var seg = document.createElementNS(SVGNS, 'circle');
       seg.setAttribute('cx', 21); seg.setAttribute('cy', 21); seg.setAttribute('r', R);
@@ -1186,7 +1191,7 @@
       li.appendChild(sw); li.appendChild(nm); li.appendChild(am);
       legend.appendChild(li);
     });
-    if (!(gross > 0)) {
+    if (!legend.children.length) {
       var li = document.createElement('li'); li.className = 'empty'; li.textContent = tr('No spending this month');
       legend.appendChild(li);
     }
