@@ -97,6 +97,11 @@
   .items .line1 { overflow-wrap: anywhere; }
   .items .meta { font-size: 13px; color: var(--muted); }
   .items .amount { font-weight: 600; white-space: nowrap; }
+  .items .amount.refund { color: var(--ok); }
+  #form.refunding #category, #form.refunding #emojiBtn, #form.refunding #delCat, #form.refunding #newCatRow,
+  #form.refunding #method, #form.refunding #otherLabel, #form.refunding label.file, #form.refunding #ocr { display: none !important; }
+  #refundInfo { flex: 1 1 100%; font-size: 14px; color: var(--muted); margin: 0; }
+  #refundInfo[hidden] { display: none; }
   .items .actions { display: flex; gap: 6px; flex: none; }
   .items .actions button { padding: 4px 8px; font-size: 14px; }
   .thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); cursor: pointer; flex: none; }
@@ -136,6 +141,7 @@
 
 <h2 id="formTitle">Log an expense</h2>
 <form id="form" class="row">
+  <div id="refundInfo" hidden></div>
   <input type="number" id="amount" placeholder="Amount" data-i18n-ph="Amount" data-i18n-title="Amount" min="0.01" step="0.01" required inputmode="decimal" title="Amount">
   <input type="date" id="date" required title="Date" data-i18n-title="Date">
   <select id="category" title="Category" data-i18n-title="Category"></select>
@@ -255,7 +261,13 @@
     'Cash': '现金', 'Credit card': '信用卡', 'Debit card': '借记卡', 'Bank transfer': '银行转账', 'Mobile pay': '手机支付',
     'Edit emoji': '修改图标', 'Edit the emoji for {c}': '修改“{c}”的图标', 'Choose an emoji for {c}': '为“{c}”选择图标',
     'Use default': '恢复默认', 'Describe it (e.g. Pets)': '自己写类别名称（例如：宠物）',
-    '➕ New category…': '➕ 新建类别', 'Remove category': '删除类别', 'Choose or add a category first.': '请先选择或添加类别。', 'New category name (e.g. Pets)': '新类别名称（例如：宠物）', 'New category name': '新类别名称',
+    '➕ New category…': '➕ 新建类别',
+    'Refund': '退款', 'Refund an expense': '退款', 'Edit refund': '编辑退款', 'Add refund': '添加退款',
+    'Refunding: {what} · {amount}. You can refund up to {left}.': '退款对象：{what} · {amount}。最多可退 {left}。',
+    'Refund of {what}': '退款：{what}', '{amount} refunded': '已退款 {amount}',
+    'Refund cannot be more than {amount}.': '退款不能超过 {amount}。',
+    'This expense already has {amount} refunded, so its amount cannot be lower.': '这笔支出已退款 {amount}，金额不能低于此数。',
+    'Delete this expense and its refunds?': '确定删除这笔支出及其退款吗？', 'Delete this refund?': '确定删除这笔退款吗？', 'Remove category': '删除类别', 'Choose or add a category first.': '请先选择或添加类别。', 'New category name (e.g. Pets)': '新类别名称（例如：宠物）', 'New category name': '新类别名称',
     '+ Add category': '+ 添加类别', 'Remove {c}': '删除“{c}”', 'Choose an emoji for the new category': '为新类别选择图标',
     'Remove category {c}? Its expenses move to Other.': '删除类别“{c}”？该类别的支出会移到“其他”。',
     'Enter a category name.': '请输入类别名称。', 'Category names can be up to 20 characters.': '类别名称最多 20 个字符。',
@@ -340,7 +352,8 @@
                 '🚇', '🚆', '🛵', '🚖', '🅿️', '🛫', '🏨', '⛱️', '🗺️', '🧳', '🚢', '🏍️',
                 '👔', '👜', '⌚', '🕶️', '💍', '🧴', '🪥', '🧼', '🛏️', '🧹', '🔑', '🖥️',
                 '💻', '🎧', '📷', '🎨', '🎤', '🏀', '🏊', '⛳', '🎳', '🎲', '📖', '✏️',
-                '🌳', '🌱', '🪴', '🐟', '🐾', '🎂', '💐', '🕯️', '🧸', '📮', '💸', '🏦'];
+                '🌳', '🌱', '🪴', '🐟', '🐾', '🎂', '💐', '🕯️', '🧸', '📮', '💸', '🏦',
+                '🏪', '🏬', '🧺', '🏷️', '👕', '👖', '🧥', '👠', '🎒', '💎', '🧢', '🪞', '🏧', '🎽'];
   // categories the user added: [{name, icon}], saved under basic_cats
   var customCats = [], MAX_CUSTOM = 12;
   var showOther = false;
@@ -416,6 +429,7 @@
     if (CATEGORIES.indexOf(x.category) < 0) { x.label = x.label || String(x.category || '').slice(0, 30); x.category = 'Other'; }
     x.note = x.note || ''; x.receipt = x.receipt || '';
     x.label = x.category === 'Other' && typeof x.label === 'string' ? x.label.trim() : '';
+    if (x.amount < 0) x.refundOf = typeof x.refundOf === 'string' ? x.refundOf : ''; else delete x.refundOf;
   });
 
   // salary and total budget apply to every month; pct, when set, makes the total follow the salary
@@ -441,6 +455,15 @@
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function todayStr() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  // a refund is saved as a negative expense that points at the original (refundOf), so every total already nets it off
+  function isRefund(x) { return x.amount < 0; }
+  function findExp(id) { return expenses.filter(function (x) { return x.id === id; })[0]; }
+  function sumRaw(list) { return Math.round(list.reduce(function (s, x) { return s + Math.round(x.amount * 100); }, 0)) / 100; }
+  function refundedOn(id, exceptId) { return -sumRaw(expenses.filter(function (y) { return y.refundOf === id && y.id !== exceptId; })); }
+  function countText(list) {
+    var n = list.filter(isRefund).length;
+    return nExpenses(list.length - n) + (n ? ' · ' + counted(n, 'refund', 'refunds', '笔退款') : '');
+  }
   function sum(list) { return Math.round(list.reduce(function (s, x) { return s + Math.round(x.amount * 100); }, 0)) / 100; }
 
   function fillSelect(sel, items, allLabel) {
@@ -576,12 +599,29 @@
 
   // ---- form ----
   var editingId = null;
+  var refund = null; // set while the form is recording a refund: { orig: the expense being refunded, or null if it is gone }
+  function describe(x) { return x.note || catText(x); }
+  function updateRefundInfo() {
+    $('form').classList.toggle('refunding', !!refund);
+    var o = refund && refund.orig;
+    $('refundInfo').hidden = !o;
+    if (!o) return;
+    var left = Math.round((o.amount - refundedOn(o.id, editingId)) * 100) / 100;
+    $('refundInfo').textContent = tr('Refunding: {what} · {amount}. You can refund up to {left}.',
+      { what: describe(o), amount: money.format(o.amount), left: money.format(left) });
+  }
   function labelForm() {
-    $('submit').textContent = tr(editingId ? 'Save' : 'Add');
-    $('formTitle').textContent = tr(editingId ? 'Edit expense' : 'Log an expense');
+    if (refund) {
+      $('submit').textContent = tr(editingId ? 'Save' : 'Add refund');
+      $('formTitle').textContent = tr(editingId ? 'Edit refund' : 'Refund an expense');
+    } else {
+      $('submit').textContent = tr(editingId ? 'Save' : 'Add');
+      $('formTitle').textContent = tr(editingId ? 'Edit expense' : 'Log an expense');
+    }
+    updateRefundInfo();
   }
   function resetForm() {
-    editingId = null;
+    editingId = null; refund = null;
     $('form').reset();
     if (showOther) { showOther = false; rebuildCategorySelects(); }
     $('date').value = todayStr();
@@ -595,10 +635,16 @@
   $('form').onsubmit = function (ev) {
     ev.preventDefault();
     say('');
+    if (refund) { submitRefund(); return; }
     if ($('category').value === NEW) { say('Choose or add a category first.'); return; }
     var amount = Math.round(parseFloat($('amount').value) * 100) / 100;
     if (!(amount > 0)) { say('Enter an amount greater than 0.'); return; }
     var existing = editingId && expenses.filter(function (x) { return x.id === editingId; })[0];
+    var already = existing ? refundedOn(existing.id) : 0;
+    if (already > amount) {
+      show('msg', function () { return tr('This expense already has {amount} refunded, so its amount cannot be lower.', { amount: money.format(already) }); });
+      return;
+    }
     var file = $('receipt').files[0];
     if (file && file.type.indexOf('image/') !== 0) { say('Receipt must be an image file.'); return; }
 
@@ -611,6 +657,11 @@
       };
       var backup = expenses.slice();
       if (existing) expenses[expenses.indexOf(existing)] = rec; else expenses.push(rec);
+      if (existing) { // its refunds follow it if the category or payment method changed
+        expenses.forEach(function (y, i) {
+          if (y.refundOf === existing.id) expenses[i] = Object.assign({}, y, { category: rec.category, label: rec.label, method: rec.method });
+        });
+      }
       if (!saveAll()) {
         expenses = backup;
         say('Could not save — browser storage is full or blocked. Try a smaller receipt image.');
@@ -627,9 +678,54 @@
     }
   };
 
+  function submitRefund() {
+    var amount = Math.round(parseFloat($('amount').value) * 100) / 100;
+    if (!(amount > 0)) { say('Enter an amount greater than 0.'); return; }
+    var o = refund.orig, existing = editingId && findExp(editingId), base = o || existing;
+    if (!base) return;
+    if (o) {
+      var left = Math.round((o.amount - refundedOn(o.id, editingId)) * 100) / 100;
+      if (amount > left) {
+        show('msg', function () { return tr('Refund cannot be more than {amount}.', { amount: money.format(left) }); });
+        return;
+      }
+    }
+    var rec = {
+      id: existing ? existing.id : Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+      amount: -amount, date: $('date').value, category: base.category, label: base.label || '',
+      method: base.method, note: $('note').value.trim(), receipt: '',
+      refundOf: o ? o.id : (existing ? existing.refundOf : '')
+    };
+    var backup = expenses.slice();
+    if (existing) expenses[expenses.indexOf(existing)] = rec; else expenses.push(rec);
+    if (!saveAll()) { expenses = backup; say('Could not save — browser storage is full or blocked. Try a smaller receipt image.'); return; }
+    resetForm(); render();
+  }
+  function startRefund(o) {
+    stopReading(); touched = {};
+    refund = { orig: o }; editingId = null;
+    var left = Math.round((o.amount - refundedOn(o.id)) * 100) / 100;
+    $('amount').value = left.toFixed(2); $('date').value = todayStr(); $('note').value = '';
+    $('receipt').value = ''; $('removeReceipt').checked = false; $('keepWrap').hidden = true;
+    say(''); labelForm(); $('cancel').hidden = false;
+    $('form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('amount').focus(); $('amount').select();
+  }
+  function startRefundEdit(x) {
+    stopReading(); touched = {};
+    refund = { orig: findExp(x.refundOf) || null }; editingId = x.id;
+    $('amount').value = -x.amount; $('date').value = x.date; $('note').value = x.note;
+    $('receipt').value = ''; $('keepWrap').hidden = true;
+    say(''); labelForm(); $('cancel').hidden = false;
+    $('form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('amount').focus();
+  }
+
   function startEdit(x) {
+    if (isRefund(x)) { startRefundEdit(x); return; }
     stopReading();
     touched = {};
+    refund = null;
     editingId = x.id;
     if (x.category === 'Other' && !showOther) { showOther = true; rebuildCategorySelects(); }
     $('amount').value = x.amount; $('date').value = x.date; $('category').value = x.category;
@@ -876,7 +972,7 @@
     if (!d) return null;
     var t = new Date(+d[1], d[2] - 1, +d[3]);
     var m = pick(METHODS, method), a = String(amount).trim();
-    if (t.getMonth() !== d[2] - 1 || !m || !/^\d+(\.\d{1,2})?$/.test(a) || !(+a > 0)) return null;
+    if (t.getMonth() !== d[2] - 1 || !m || !/^-?\d+(\.\d{1,2})?$/.test(a) || +a === 0) return null;
     if (String(category).trim() === '') return null;
     var om = /^other\s*:\s*(.+)$/i.exec(String(category).trim());
     if (om) { category = 'Other'; label = om[1]; }
@@ -989,6 +1085,7 @@
         var x = o && cleanExpense(o.date, o.category, o.method, o.amount, o.note, o.label);
         if (!x) { skipped++; return; }
         if (typeof o.id === 'string') x.id = o.id;
+        if (x.amount < 0) x.refundOf = typeof o.refundOf === 'string' ? o.refundOf : '';
         if (typeof o.receipt === 'string' && o.receipt.indexOf('data:image/') === 0) x.receipt = o.receipt;
         list.push(x);
       });
@@ -1029,9 +1126,9 @@
     var rows = filtered().slice().reverse();
     if (!rows.length) { say('Nothing to export for the current filters.'); return; }
     say('');
-    var lines = [['Date', 'Category', 'Payment method', 'Amount', 'Note', 'Receipt attached'].join(',')];
+    var lines = [['Date', 'Category', 'Payment method', 'Amount', 'Note', 'Receipt attached', 'Refund'].join(',')];
     rows.forEach(function (x) {
-      lines.push([x.date, csvCell(catPlain(x)), csvCell(x.method), x.amount.toFixed(2), csvCell(x.note), x.receipt ? 'Yes' : 'No'].join(','));
+      lines.push([x.date, csvCell(catPlain(x)), csvCell(x.method), x.amount.toFixed(2), csvCell(x.note), x.receipt ? 'Yes' : 'No', isRefund(x) ? 'Yes' : 'No'].join(','));
     });
     var blob = new Blob(['﻿' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
     var a = document.createElement('a');
@@ -1049,10 +1146,12 @@
     var inMonth = expenses.filter(function (x) { return x.date.slice(0, 7) === m; });
     var total = sum(inMonth);
     $('monthTotal').textContent = money.format(total);
-    $('monthSub').textContent = nExpenses(inMonth.length);
+    $('monthSub').textContent = countText(inMonth);
 
     var byCat = {};
     CATEGORIES.forEach(function (c) { byCat[c] = sum(inMonth.filter(function (x) { return x.category === c; })); });
+    // the donut shows only categories with net spending, so refunds never make a slice negative
+    var gross = sum(CATEGORIES.map(function (c) { return { amount: Math.max(0, byCat[c]) }; }));
 
     // donut
     var svg = $('donut'), legend = $('legend');
@@ -1065,8 +1164,8 @@
     svg.appendChild(ring);
     CATEGORIES.forEach(function (c, i) {
       var v = byCat[c];
-      if (!v) return;
-      var len = v / total * C;
+      if (!(v > 0)) return;
+      var len = v / gross * C;
       var seg = document.createElementNS(SVGNS, 'circle');
       seg.setAttribute('cx', 21); seg.setAttribute('cy', 21); seg.setAttribute('r', R);
       seg.setAttribute('fill', 'none'); seg.setAttribute('stroke', COLORS[i % COLORS.length]); seg.setAttribute('stroke-width', 6);
@@ -1083,11 +1182,11 @@
       var sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = COLORS[i % COLORS.length];
       var nm = document.createElement('span'); nm.textContent = withIcon(c);
       var am = document.createElement('span'); am.className = 'amt';
-      am.textContent = money.format(v) + ' · ' + Math.round(v / total * 100) + '%';
+      am.textContent = money.format(v) + ' · ' + Math.round(v / gross * 100) + '%';
       li.appendChild(sw); li.appendChild(nm); li.appendChild(am);
       legend.appendChild(li);
     });
-    if (!total) {
+    if (!(gross > 0)) {
       var li = document.createElement('li'); li.className = 'empty'; li.textContent = tr('No spending this month');
       legend.appendChild(li);
     }
@@ -1139,7 +1238,7 @@
       : tr('{spent} spent · no total budget set', { spent: money.format(spent) });
     $('totalMeter').hidden = !total;
     $('totalMeter').classList.toggle('over', over);
-    $('totalMeter').firstElementChild.style.width = (total ? Math.min(100, spent / total * 100) : 0) + '%';
+    $('totalMeter').firstElementChild.style.width = (total ? Math.max(0, Math.min(100, spent / total * 100)) : 0) + '%';
     $('totalLeft').textContent = total ? tr(over ? '{amount} over budget' : '{amount} left', { amount: money.format(Math.abs(gap)) }) : '';
     $('totalLeft').classList.toggle('over', over);
 
@@ -1177,7 +1276,7 @@
       var meter = row.querySelector('.meter'), detail = row.querySelector('.detail'), status = row.querySelector('.status');
       var over = b > 0 && spent > b;
       meter.classList.toggle('over', over); detail.classList.toggle('over', over);
-      meter.firstChild.style.width = (b > 0 ? Math.min(100, spent / b * 100) : 0) + '%';
+      meter.firstChild.style.width = (b > 0 ? Math.max(0, Math.min(100, spent / b * 100)) : 0) + '%';
       row.querySelector('.share').textContent = b > 0 && month.total
         ? tr('{share} of total · {used} used', { share: percent(b, month.total), used: percent(spent, b) }) : '';
       status.textContent = b > 0
@@ -1206,14 +1305,15 @@
     var m = $('month').value, zh = uiLang === 'zh';
     var inMonth = function (month) { return expenses.filter(function (x) { return x.date.slice(0, 7) === month; }); };
     var total = sum(inMonth(m));
-    if (!total) {
+    var gross = sum(CATEGORIES.map(function (c) { return { amount: Math.max(0, byCat[c]) }; }));
+    if (!(gross > 0)) {
       $('insight').textContent = zh ? monthName(m) + '还没有支出记录' : 'No spending logged for ' + monthName(m) + ' yet';
       return;
     }
 
     var most = Math.max.apply(null, CATEGORIES.map(function (c) { return byCat[c]; }));
     var tops = CATEGORIES.filter(function (c) { return byCat[c] === most; });
-    var names = tops.map(withIcon).join(zh ? '、' : ' & '), share = Math.round(most / total * 100) + '%';
+    var names = tops.map(withIcon).join(zh ? '、' : ' & '), share = Math.round(most / gross * 100) + '%';
     var text = zh
       ? monthName(m) + (tops.length > 1 ? '支出最多（并列）：' : '支出最多：') + names + '（' + share + '）'
       : names + (tops.length > 1 ? ' tie for top in ' : ' tops ') + monthName(m) + ' (' + share + ')';
@@ -1242,7 +1342,7 @@
     var rows = filtered(), ul = $('list');
     ul.textContent = '';
     $('filterTotal').textContent = rows.length
-      ? nExpenses(rows.length) + ' · ' + money.format(sum(rows))
+      ? countText(rows) + ' · ' + money.format(sum(rows))
       : '';
     if (!rows.length) {
       var e = document.createElement('li'); e.className = 'empty';
@@ -1257,21 +1357,33 @@
         li.appendChild(im);
       }
       var main = document.createElement('div'); main.className = 'main';
-      var l1 = document.createElement('div'); l1.className = 'line1'; l1.textContent = x.note || catText(x);
+      var back = isRefund(x), orig = back && x.refundOf ? findExp(x.refundOf) : null;
+      var refunded = back ? 0 : refundedOn(x.id);
+      var l1 = document.createElement('div'); l1.className = 'line1';
+      l1.textContent = back ? '↩ ' + (x.note || tr('Refund')) : x.note || catText(x);
       var meta = document.createElement('div'); meta.className = 'meta';
-      meta.textContent = x.date + ' · ' + catText(x) + ' · ' + tr(x.method);
+      meta.textContent = x.date + ' · ' + catText(x) + ' · ' + tr(x.method) +
+        (orig ? ' · ' + tr('Refund of {what}', { what: describe(orig) }) : '') +
+        (refunded > 0 ? ' · ' + tr('{amount} refunded', { amount: money.format(refunded) }) : '');
       main.appendChild(l1); main.appendChild(meta);
-      var amt = document.createElement('div'); amt.className = 'amount'; amt.textContent = money.format(x.amount);
+      var amt = document.createElement('div'); amt.className = 'amount' + (back ? ' refund' : '');
+      amt.textContent = back ? '+' + money.format(-x.amount) : money.format(x.amount);
       var act = document.createElement('div'); act.className = 'actions';
       var ed = document.createElement('button'); ed.textContent = tr('Edit'); ed.onclick = function () { startEdit(x); };
       var del = document.createElement('button'); del.textContent = '✕'; del.title = tr('Delete'); del.setAttribute('aria-label', tr('Delete expense'));
       del.onclick = function () {
-        if (!confirm(tr('Delete this expense?'))) return;
-        expenses = expenses.filter(function (y) { return y !== x; });
-        if (editingId === x.id) resetForm();
+        var linked = expenses.some(function (y) { return y.refundOf === x.id; });
+        if (!confirm(tr(linked ? 'Delete this expense and its refunds?' : back ? 'Delete this refund?' : 'Delete this expense?'))) return;
+        expenses = expenses.filter(function (y) { return y !== x && y.refundOf !== x.id; });
+        if (editingId === x.id || (refund && refund.orig && refund.orig.id === x.id)) resetForm();
         saveAll(); render();
       };
-      act.appendChild(ed); act.appendChild(del);
+      act.appendChild(ed);
+      if (!back && x.amount - refunded > 0) {
+        var rf = document.createElement('button'); rf.textContent = tr('Refund'); rf.onclick = function () { startRefund(x); };
+        act.appendChild(rf);
+      }
+      act.appendChild(del);
       li.appendChild(main); li.appendChild(amt); li.appendChild(act);
       ul.appendChild(li);
     });
