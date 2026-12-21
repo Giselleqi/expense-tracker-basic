@@ -141,6 +141,8 @@
   textarea { width: 100%; background: var(--field); color: var(--fg); border: 1px solid var(--border); border-radius: 4px; padding: 8px; font: 14px ui-monospace, Menlo, monospace; margin-bottom: 8px; }
   #backupMsg { margin-top: 8px; white-space: pre-line; }
   #insight { margin: 32px 0 0; padding-top: 16px; border-top: 1px solid var(--border); text-align: center; font-size: 13px; }
+  input[type="date"], input[type="month"] { text-transform: uppercase; } /* shows MM/DD/YYYY in capitals */
+  input[type="date"]::-webkit-datetime-edit, input[type="month"]::-webkit-datetime-edit { text-transform: uppercase; }
 </style>
 </head>
 <body>
