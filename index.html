@@ -310,6 +310,15 @@
     <button type="button" id="bAddSave" data-i18n="Add">Add</button>
     <button type="button" id="bAddCancel" data-i18n="Cancel">Cancel</button>
   </div>
+  <div id="planRows"></div>
+  <button type="button" id="pAddOpen" data-i18n="+ Add budget-only row">+ Add budget-only row</button>
+  <div class="addcat" id="pAddRow" hidden>
+    <button type="button" id="pAddIcon" title="Edit emoji" data-i18n-title="Edit emoji">🎯</button>
+    <input type="text" id="pAddName" maxlength="20" placeholder="Name" data-i18n-ph="Name" aria-label="Name" data-i18n-aria="Name">
+    <input type="number" id="pAddAmt" min="0" step="1" placeholder="Budget" data-i18n-ph="Budget" aria-label="Budget" data-i18n-aria="Budget" style="max-width:110px">
+    <button type="button" id="pAddSave" data-i18n="Add">Add</button>
+    <button type="button" id="pAddCancel" data-i18n="Cancel">Cancel</button>
+  </div>
   <p class="hint" id="bAddMsg" role="alert"></p>
   <p class="hint" id="unassigned"></p>
 </details>
@@ -404,7 +413,7 @@
     'Last 5 months': '近 5 个月', 'Net spending in the last 5 months': '近 5 个月的净支出',
     '{m} {cur} · avg {avg}': '{m} {cur} · 平均 {avg}', '{m} is {diff} above the average of the 4 months before': '{m}比之前 4 个月的平均值高 {diff}',
     '{m} is {diff} below the average of the 4 months before': '{m}比之前 4 个月的平均值低 {diff}',
-    'Rename {c}': '重命名 {c}', '+ Add category': '+ 添加类别', 'Remove {c}': '删除 {c}', 'Category name': '类别名称', 'Original name': '恢复原名',
+    'Rename {c}': '重命名 {c}', '+ Add category': '+ 添加类别', 'Remove {c}': '删除 {c}', '+ Add budget-only row': '+ 添加仅预算项', 'Budget-only: nothing is tracked here': '仅预算：这里不记录支出', 'Remove the budget row {c}?': '删除预算项“{c}”？', 'Name': '名称', 'Category name': '类别名称', 'Original name': '恢复原名',
     'Could not save the new name — browser storage is blocked.': '无法保存新名称——浏览器存储被禁用。',
     '✂ Split payment': '✂ 拆分付款', 'Use one payment method': '改用单一付款方式',
     'Total {amount} · must add up': '总额 {amount} · 必须相加一致', 'Add up to {total} (now {now})': '合计须为 {total}（现为 {now}）',
@@ -632,9 +641,13 @@
   // ---- data ----
   // expenses: [{id, amount, date 'YYYY-MM-DD', category, method, note, receipt (data URL or '')}]
   // budgets: {category: monthly amount}
-  var expenses = [], budgets = {};
+  var expenses = [], budgets = {}, plan = [];
   try { expenses = JSON.parse(localStorage.getItem('basic_expenses')) || []; } catch (e) {}
   try { budgets = JSON.parse(localStorage.getItem('basic_budgets')) || {}; } catch (e) {}
+  // budget-only rows: [{name, icon, amount}], saved under basic_plan; they never collect spending
+  try { plan = (JSON.parse(localStorage.getItem('basic_plan')) || []).filter(function (r) { return r && typeof r.name === 'string' && r.name.trim(); })
+    .slice(0, 12).map(function (r) { return { name: r.name.trim().slice(0, 20), icon: typeof r.icon === 'string' ? r.icon.slice(0, 8) : '🎯', amount: +r.amount > 0 ? +r.amount : 0 }; }); } catch (e) {}
+  function savePlan() { try { localStorage.setItem('basic_plan', JSON.stringify(plan)); return true; } catch (e) { return false; } }
   expenses.forEach(function (x) {
     if (CATEGORIES.indexOf(x.category) < 0) { x.label = x.label || String(x.category || '').slice(0, 30); x.category = 'Other'; }
     x.note = x.note || ''; x.receipt = x.receipt || '';
@@ -960,6 +973,69 @@
   $('bAddName').onkeydown = function (e) {
     if (e.key === 'Enter') { e.preventDefault(); $('bAddSave').onclick(); }
     else if (e.key === 'Escape') { e.preventDefault(); bClose(); }
+  };
+  // ---- budget-only rows ----
+  function planProblem(n, self) {
+    if (!n) return 'Enter a category name.';
+    if (!self && plan.length >= 12) return 'You can add up to 12 budget-only rows.';
+    var bad = catProblem(n, '__plan__'); if (bad) return bad;
+    var low = n.toLowerCase();
+    if (plan.some(function (r) { return r.name !== self && r.name.toLowerCase() === low; })) return 'That category already exists.';
+    return '';
+  }
+  function renderPlan() {
+    var box = $('planRows');
+    if (document.activeElement && document.activeElement.className === 'pin') return;
+    box.textContent = '';
+    plan.forEach(function (r, i) {
+      var row = document.createElement('div'); row.className = 'budget';
+      var name = document.createElement('div'); name.className = 'name'; name.textContent = (r.icon ? r.icon + ' ' : '') + r.name;
+      var ren = document.createElement('button'); ren.type = 'button'; ren.className = 'ren'; ren.textContent = '✎';
+      ren.title = tr('Rename {c}', { c: r.name }); ren.setAttribute('aria-label', ren.title);
+      ren.onclick = function () {
+        var v = prompt(tr('Rename {c}', { c: r.name }), r.name); if (v === null) return;
+        v = cleanCatName(v); var bad = planProblem(v, r.name);
+        if (bad) { alert(tr(bad)); return; }
+        r.name = v; savePlan(); renderPlan();
+      };
+      var del = document.createElement('button'); del.type = 'button'; del.className = 'del'; del.textContent = '✕';
+      del.title = tr('Remove {c}', { c: r.name }); del.setAttribute('aria-label', del.title);
+      del.onclick = function () {
+        if (!confirm(tr('Remove the budget row {c}?', { c: r.name }))) return;
+        plan.splice(i, 1); savePlan(); renderPlan(); updateMeters();
+      };
+      name.appendChild(ren); name.appendChild(del);
+      var detail = document.createElement('div'); detail.className = 'detail';
+      var lab = document.createElement('span'); lab.textContent = tr('Budget');
+      var inp = document.createElement('input'); inp.type = 'number'; inp.min = '0'; inp.step = '1'; inp.className = 'pin'; inp.placeholder = tr('none');
+      inp.setAttribute('aria-label', tr('{c} monthly budget', { c: r.name }));
+      if (r.amount > 0) inp.value = r.amount;
+      inp.oninput = function () { var v = parseFloat(inp.value); r.amount = v > 0 ? v : 0; if (!savePlan()) say('Could not save budgets — browser storage is blocked.'); renderMoney(inp); };
+      var note = document.createElement('span'); note.className = 'status'; note.textContent = tr('Budget-only: nothing is tracked here');
+      detail.appendChild(lab); detail.appendChild(inp); detail.appendChild(note);
+      row.appendChild(name); row.appendChild(detail); box.appendChild(row);
+    });
+  }
+  var pIcon = '🎯';
+  function pClose() { $('pAddRow').hidden = true; $('pAddOpen').hidden = false; $('pAddName').value = ''; $('pAddAmt').value = ''; pIcon = '🎯'; $('pAddIcon').textContent = pIcon; $('bAddMsg').textContent = ''; }
+  $('pAddOpen').onclick = function () { $('pAddRow').hidden = false; $('pAddOpen').hidden = true; $('pAddName').focus(); };
+  $('pAddCancel').onclick = pClose;
+  $('pAddIcon').onclick = function () {
+    pickEmoji(tr('Choose an emoji for the new category'), pIcon,
+      function (emoji) { pIcon = emoji; $('pAddIcon').textContent = emoji; $('picker').close(); },
+      function () { pIcon = '🎯'; $('pAddIcon').textContent = pIcon; $('picker').close(); });
+  };
+  $('pAddSave').onclick = function () {
+    var name = cleanCatName($('pAddName').value), bad = planProblem(name);
+    if (bad) { $('bAddMsg').textContent = tr(bad); return; }
+    var amt = parseFloat($('pAddAmt').value);
+    plan.push({ name: name, icon: pIcon, amount: amt > 0 ? amt : 0 });
+    if (!savePlan()) { plan.pop(); $('bAddMsg').textContent = tr('Could not save budgets — browser storage is blocked.'); return; }
+    pClose(); renderPlan(); updateMeters();
+  };
+  $('pAddName').onkeydown = function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); $('pAddSave').onclick(); }
+    else if (e.key === 'Escape') { e.preventDefault(); pClose(); }
   };
   $('emojiBtn').onclick = openPicker;
   $('category').addEventListener('change', updateEmojiBtn);
@@ -1436,7 +1512,7 @@
     };
   }
   $('saveFile').onclick = function () {
-    var blob = new Blob([JSON.stringify({ app: 'expense-tracker', version: 1, expenses: expenses, budgets: budgets, income: income, icons: customIcons, categories: customCats, methods: customMethods, catNames: catAlias })], { type: 'application/json' });
+    var blob = new Blob([JSON.stringify({ app: 'expense-tracker', version: 1, expenses: expenses, budgets: budgets, plan: plan, income: income, icons: customIcons, categories: customCats, methods: customMethods, catNames: catAlias })], { type: 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = 'expense-backup-' + todayStr() + '.json';
     document.body.appendChild(a); a.click(); a.remove();
@@ -1602,6 +1678,11 @@
       var b = {};
       CATEGORIES.forEach(function (c) { var v = data.budgets && data.budgets[c]; if (v > 0) b[c] = +v; });
       var result = mergeBackup(list, b, cleanIncome(data.income));
+      if (Array.isArray(data.plan)) data.plan.slice(0, 12).forEach(function (r) {
+        var n = r && typeof r.name === 'string' ? cleanCatName(r.name).slice(0, 20) : '';
+        if (n && !planProblem(n)) plan.push({ name: n, icon: typeof r.icon === 'string' ? r.icon.slice(0, 8) : '🎯', amount: +r.amount > 0 ? +r.amount : 0 });
+      });
+      savePlan(); renderPlan();
       saveMethods(); rebuildMethodSelect();
       CATEGORIES.forEach(function (c) { // restore emoji choices not already set here
         var v = data.icons && data.icons[c];
@@ -1828,7 +1909,7 @@
     $('saveAmount').classList.toggle('over', pay > 0 && save < 0);
     $('saveNote').textContent = pay ? tr('{p} of salary', { p: percent(save, pay) }) : tr('Add your salary');
 
-    var given = sum(CATEGORIES.map(function (c) { return { amount: budgets[c] || 0 }; }));
+    var given = sum(CATEGORIES.map(function (c) { return { amount: budgets[c] || 0 }; })) + sum(plan.map(function (r) { return { amount: r.amount }; }));
     var free = Math.round((total - given) * 100) / 100;
     $('unassigned').textContent = !total ? '' : free === 0 ? tr('The whole total is given to categories')
       : tr(free > 0 ? '{amount} of the total is not given to a category yet' : 'Category budgets are {amount} more than the total',
@@ -2108,7 +2189,7 @@
   document.addEventListener('click', closeMenus);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenus(); });
 
-  function render() { renderDashboard(); renderList(); }
+  function render() { renderDashboard(); renderList(); renderPlan(); }
 
   function applyLanguage() {
     document.documentElement.lang = uiLang === 'zh' ? 'zh-CN' : 'en';
