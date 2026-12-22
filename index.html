@@ -143,6 +143,12 @@
   #insight { margin: 32px 0 0; padding-top: 16px; border-top: 1px solid var(--border); text-align: center; font-size: 13px; }
   input[type="date"], input[type="month"] { text-transform: uppercase; } /* shows MM/DD/YYYY in capitals */
   input[type="date"]::-webkit-datetime-edit, input[type="month"]::-webkit-datetime-edit { text-transform: uppercase; }
+  #form > #delMethod { flex: 0 0 auto; font-size: 12px; padding: 4px 8px; }
+  #newMethRow { flex: 1 1 100%; display: flex; gap: 8px; align-items: center; }
+  #newMethRow[hidden] { display: none; }
+  #newMethRow > input { flex: 1 1 auto; }
+  #newMethRow > button { flex: 0 0 auto; }
+  #form.refunding #delMethod, #form.refunding #newMethRow { display: none !important; }
 </style>
 </head>
 <body>
@@ -164,6 +170,12 @@
   <button type="button" id="emojiBtn"></button>
   <button type="button" id="delCat" hidden></button>
   <select id="method" title="Payment method" data-i18n-title="Payment method"></select>
+  <button type="button" id="delMethod" hidden></button>
+  <div id="newMethRow" hidden>
+    <input type="text" id="newMethName" maxlength="20" autocomplete="off" placeholder="New payment method (e.g. Cheque)" data-i18n-ph="New payment method (e.g. Cheque)" aria-label="New payment method" data-i18n-aria="New payment method">
+    <button type="button" id="addMeth" data-i18n="Add">Add</button>
+    <button type="button" id="cancelMeth" data-i18n="Cancel">Cancel</button>
+  </div>
   <div id="newCatRow" hidden>
     <button type="button" id="newCatIcon"></button>
     <input type="text" id="newCatName" maxlength="20" autocomplete="off" placeholder="New category name (e.g. Pets)" data-i18n-ph="New category name (e.g. Pets)" aria-label="New category name" data-i18n-aria="New category name">
@@ -273,7 +285,15 @@
   var ZH = {
     'Expense Tracker': '记账本',
     'Log an expense': '记录支出', 'Edit expense': '编辑支出',
-    'Amount': '金额', 'Date': '日期', 'Category': '类别', 'Payment method': '付款方式', 'Note (optional)': '备注（可选）',
+    'Amount': '金额', 'Date': '日期', 'Category': '类别', 'Payment method': '付款方式',
+    '➕ New payment method…': '➕ 新建付款方式…', 'New payment method (e.g. Cheque)': '新付款方式名称（例如：支票）', 'New payment method': '新付款方式',
+    'Remove payment method': '删除付款方式', 'Enter a payment method name.': '请输入付款方式名称。',
+    'Payment method names can be up to 20 characters.': '付款方式名称最多 20 个字符。',
+    'Payment method names cannot contain commas, colons or |.': '付款方式名称不能包含逗号、冒号或 |。',
+    'That payment method already exists.': '该付款方式已存在。', 'You can add up to 12 of your own payment methods.': '最多可添加 12 种自定义付款方式。',
+    'Choose or add a payment method first.': '请先选择或添加付款方式。',
+    'Remove payment method {m}? Expenses that used it change to Cash.': '删除付款方式 {m}？使用它的支出将改为现金。',
+    'Could not save the payment method — browser storage is blocked.': '无法保存付款方式——浏览器存储被禁用。', 'Note (optional)': '备注（可选）',
     'Receipt (optional)': '收据（可选）', 'Remove current receipt': '删除现有收据',
     'Add': '添加', 'Save': '保存', 'Cancel': '取消', 'Edit': '编辑', 'Delete': '删除', 'Close': '关闭',
     'Food': '餐饮', 'Transport': '交通', 'Shopping': '购物', 'Health': '医疗保健', 'Housing': '住房',
@@ -417,6 +437,40 @@
   function catText(x) { return x.label ? (iconOf(x.category) ? iconOf(x.category) + ' ' : '') + x.label : withIcon(x.category); }
   function catPlain(x) { return x.label ? x.category + ': ' + x.label : x.category; }
   var METHODS = ['Cash', 'Credit card', 'Debit card', 'Bank transfer', 'Mobile pay'];
+  // payment methods the user typed in, saved under basic_methods
+  var BUILTIN_METHODS = METHODS.slice(), customMethods = [], MAX_METHODS = 12, NEWM = '__newm__';
+  function cleanMethName(n) { return String(n || '').replace(/\s+/g, ' ').trim(); }
+  function methProblem(n) {
+    if (!n) return 'Enter a payment method name.';
+    if (n.length > 20) return 'Payment method names can be up to 20 characters.';
+    if (/[,:|]/.test(n) || /^__/.test(n)) return 'Payment method names cannot contain commas, colons or |.';
+    var low = n.toLowerCase();
+    if (METHODS.some(function (m) { return m.toLowerCase() === low; }) ||
+        BUILTIN_METHODS.some(function (m) { return tr(m).toLowerCase() === low; })) return 'That payment method already exists.';
+    if (customMethods.length >= MAX_METHODS) return 'You can add up to 12 of your own payment methods.';
+    return '';
+  }
+  function addMethod(name) {
+    name = cleanMethName(name);
+    if (methProblem(name)) return false;
+    METHODS.push(name); customMethods.push(name);
+    return true;
+  }
+  // a method found in saved or restored data is always kept, so no expense ever loses its payment method
+  function adoptMethod(v) {
+    v = cleanMethName(v).slice(0, 20);
+    if (!v || /[,:|]/.test(v) || /^__/.test(v)) return null;
+    var low = v.toLowerCase(), have = METHODS.filter(function (m) { return m.toLowerCase() === low; })[0];
+    if (have) return have;
+    METHODS.push(v); customMethods.push(v);
+    return v;
+  }
+  function saveMethods() {
+    try { localStorage.setItem('basic_methods', JSON.stringify(customMethods)); return true; } catch (e) { return false; }
+  }
+  try {
+    (JSON.parse(localStorage.getItem('basic_methods')) || []).forEach(function (m) { adoptMethod(m); });
+  } catch (e) {}
   var MAX_RECEIPT_PX = 1000;
 
   function $(id) { return document.getElementById(id); }
@@ -453,6 +507,7 @@
     x.note = x.note || ''; x.receipt = x.receipt || '';
     x.label = x.category === 'Other' && typeof x.label === 'string' ? x.label.trim() : '';
     if (x.amount < 0) x.refundOf = typeof x.refundOf === 'string' ? x.refundOf : ''; else delete x.refundOf;
+    x.method = adoptMethod(x.method) || 'Cash';
   });
 
   // salary and total budget apply to every month; pct, when set, makes the total follow the salary
@@ -495,11 +550,58 @@
   }
   fillSelect($('category'), CATEGORIES.filter(function (c) { return c !== 'Other'; })); // 'Other' only shows when editing an old expense that uses it
   addNewOption();
-  fillSelect($('method'), METHODS);
+  rebuildMethodSelect();
   fillSelect($('filterCat'), CATEGORIES, 'All categories');
   fillSelect($('dashCat'), CATEGORIES, 'All categories');
   $('date').value = todayStr();
   $('month').value = todayStr().slice(0, 7);
+
+  // ---- payment methods: typed in from the dropdown ----
+  function rebuildMethodSelect() {
+    var sel = $('method'), v = sel.value;
+    sel.textContent = '';
+    fillSelect(sel, METHODS);
+    var o = document.createElement('option'); o.value = NEWM; o.textContent = tr('➕ New payment method…');
+    sel.appendChild(o);
+    sel.value = METHODS.indexOf(v) >= 0 ? v : 'Cash';
+    updateMethodUi();
+  }
+  function updateMethodUi() {
+    var v = $('method').value, adding = v === NEWM;
+    $('newMethRow').hidden = !adding;
+    $('delMethod').hidden = adding || BUILTIN_METHODS.indexOf(v) >= 0;
+    $('delMethod').textContent = '✕ ' + tr('Remove payment method');
+    if (adding) $('newMethName').focus();
+  }
+  function closeNewMeth() { $('newMethName').value = ''; if ($('method').value === NEWM) $('method').value = 'Cash'; updateMethodUi(); }
+  $('method').addEventListener('change', updateMethodUi);
+  $('addMeth').onclick = function () {
+    var name = cleanMethName($('newMethName').value), problem = methProblem(name);
+    if (problem) { say(problem); return; }
+    addMethod(name);
+    if (!saveMethods()) {
+      METHODS.pop(); customMethods.pop();
+      say('Could not save the payment method — browser storage is blocked.');
+      return;
+    }
+    say('');
+    $('newMethName').value = '';
+    rebuildMethodSelect(); $('method').value = name; updateMethodUi(); touched.method = true;
+  };
+  $('cancelMeth').onclick = function () { say(''); closeNewMeth(); };
+  $('newMethName').onkeydown = function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); $('addMeth').onclick(); }
+    else if (e.key === 'Escape') { e.preventDefault(); $('cancelMeth').onclick(); }
+  };
+  $('delMethod').onclick = function () {
+    var name = $('method').value;
+    if (!confirm(tr('Remove payment method {m}? Expenses that used it change to Cash.', { m: name }))) return;
+    expenses.forEach(function (x) { if (x.method === name) x.method = 'Cash'; });
+    METHODS = METHODS.filter(function (m) { return m !== name; });
+    customMethods = customMethods.filter(function (m) { return m !== name; });
+    if (!(saveAll() && saveMethods())) say('Could not save the payment method — browser storage is blocked.');
+    rebuildMethodSelect(); render();
+  };
 
   // ---- emoji picker: choose the icon for a category ----
   function updateEmojiBtn() {
@@ -516,7 +618,7 @@
   }
   function refreshIcons() {
     ['category', 'filterCat', 'dashCat', 'method'].forEach(function (id) {
-      Array.prototype.forEach.call($(id).options, function (o) { o.textContent = o.value === NEW ? tr('➕ New category…') : o.value === REFUND ? tr('↩ Refund…') : o.value ? withIcon(o.value) : tr('All categories'); });
+      Array.prototype.forEach.call($(id).options, function (o) { o.textContent = o.value === NEWM ? tr('➕ New payment method…') : o.value === NEW ? tr('➕ New category…') : o.value === REFUND ? tr('↩ Refund…') : o.value ? withIcon(o.value) : tr('All categories'); });
     });
     updateEmojiBtn();
   }
@@ -672,7 +774,7 @@
     labelForm();
     $('cancel').hidden = true; $('keepWrap').hidden = true;
     stopReading();
-    updateEmojiBtn();
+    updateEmojiBtn(); updateMethodUi();
   }
   $('cancel').onclick = function () { resetForm(); say(''); };
 
@@ -681,6 +783,7 @@
     say('');
     if (refund) { submitRefund(); return; }
     if ($('category').value === NEW) { say('Choose or add a category first.'); return; }
+    if ($('method').value === NEWM) { say('Choose or add a payment method first.'); return; }
     var amount = Math.round(parseFloat($('amount').value) * 100) / 100;
     if (!(amount > 0)) { say('Enter an amount greater than 0.'); return; }
     var existing = editingId && expenses.filter(function (x) { return x.id === editingId; })[0];
@@ -783,7 +886,7 @@
     editingId = x.id;
     if (x.category === 'Other' && !showOther) { showOther = true; rebuildCategorySelects(); }
     $('amount').value = x.amount; $('date').value = x.date; $('category').value = x.category;
-    $('method').value = x.method; $('note').value = x.note; $('receipt').value = '';
+    $('method').value = x.method; updateMethodUi(); $('note').value = x.note; $('receipt').value = '';
     $('otherLabel').value = x.label || '';
     $('removeReceipt').checked = false;
     updateEmojiBtn();
@@ -1015,6 +1118,11 @@
       customCats.forEach(function (c) { lines.push(c.name + ', ' + (iconOf(c.name) || c.icon)); });
       lines.push('');
     }
+    if (customMethods.length) {
+      lines.push('PAYMENT METHODS');
+      customMethods.forEach(function (m) { lines.push(m); });
+      lines.push('');
+    }
     lines.push('EXPENSES', 'date, category, payment, amount, note');
     expenses.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (x) {
       lines.push([x.date, catPlain(x).replace(/,/g, ' '), x.method, x.amount.toFixed(2), x.note.replace(/[\r\n]+/g, ' ')].join(', '));
@@ -1053,7 +1161,7 @@
     };
   }
   $('saveFile').onclick = function () {
-    var blob = new Blob([JSON.stringify({ app: 'expense-tracker', version: 1, expenses: expenses, budgets: budgets, income: income, icons: customIcons, categories: customCats })], { type: 'application/json' });
+    var blob = new Blob([JSON.stringify({ app: 'expense-tracker', version: 1, expenses: expenses, budgets: budgets, income: income, icons: customIcons, categories: customCats, methods: customMethods })], { type: 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = 'expense-backup-' + todayStr() + '.json';
     document.body.appendChild(a); a.click(); a.remove();
@@ -1069,7 +1177,7 @@
     var d = /^(\d{4})-(\d\d?)-(\d\d?)$/.exec(String(date).trim());
     if (!d) return null;
     var t = new Date(+d[1], d[2] - 1, +d[3]);
-    var m = pick(METHODS, method), a = String(amount).trim();
+    var m = pick(METHODS, method) || adoptMethod(method), a = String(amount).trim();
     if (t.getMonth() !== d[2] - 1 || !m || !/^-?\d+(\.\d{1,2})?$/.test(a) || +a === 0) return null;
     if (String(category).trim() === '') return null;
     var om = /^other\s*:\s*(.+)$/i.exec(String(category).trim());
@@ -1087,10 +1195,11 @@
       var line = raw.replace(/ /g, ' ').trim();
       if (!line) return;
       var u = line.toUpperCase();
-      if (u === 'EXPENSES' || u === 'BUDGETS' || u === 'INCOME' || u === 'CATEGORIES') { section = u; out.found = true; return; }
+      if (u === 'EXPENSES' || u === 'BUDGETS' || u === 'INCOME' || u === 'CATEGORIES' || u === 'PAYMENT METHODS') { section = u; out.found = true; return; }
       if (u === 'END OF BACKUP') { section = ''; out.ended = true; return; }
       if (!section || /^date\s*,/i.test(line)) return;
       var p = line.split(',');
+      if (section === 'PAYMENT METHODS') { adoptMethod(line); return; }
       if (section === 'CATEGORIES') {
         var cn = cleanCatName(p[0]);
         if (pick(CATEGORIES, cn) || addCat(cn, (p[1] || '').trim())) out.addedCats = true; else out.bad.push(line);
@@ -1150,6 +1259,7 @@
   $('restoreNote').onclick = function () {
     var r = parseNote($('noteBox').value);
     if (r.addedCats) { saveCats(); rebuildCategorySelects(); }
+    saveMethods(); rebuildMethodSelect();
     if (!r.found || (!r.expenses.length && !Object.keys(r.budgets).length && !Object.keys(r.income).length)) {
       noteText('No backup found in that text. Copy the whole note, starting at "EXPENSE BACKUP", and paste it here.');
       return;
@@ -1175,6 +1285,7 @@
       try { data = JSON.parse(fr.result); } catch (e) {}
       if (!data || data.app !== 'expense-tracker' || !Array.isArray(data.expenses)) { noteText('That is not an expense backup file.'); return; }
       var list = [], skipped = 0;
+      if (Array.isArray(data.methods)) data.methods.forEach(function (m) { if (typeof m === 'string') adoptMethod(m); });
       if (Array.isArray(data.categories)) {
         data.categories.forEach(function (c) { if (c && typeof c.name === 'string') addCat(c.name, c.icon); });
         saveCats(); rebuildCategorySelects();
@@ -1190,6 +1301,7 @@
       var b = {};
       CATEGORIES.forEach(function (c) { var v = data.budgets && data.budgets[c]; if (v > 0) b[c] = +v; });
       var result = mergeBackup(list, b, cleanIncome(data.income));
+      saveMethods(); rebuildMethodSelect();
       CATEGORIES.forEach(function (c) { // restore emoji choices not already set here
         var v = data.icons && data.icons[c];
         if (!customIcons[c] && EMOJIS.indexOf(v) >= 0) setIcon(c, v);
