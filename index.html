@@ -6,12 +6,20 @@
      If the reader is upgraded, update these paths and OCR_SHA384 below. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';
   script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/ https://cdn.jsdelivr.net/npm/tesseract.js@v5.1.1/ https://cdn.jsdelivr.net/npm/tesseract.js-core@v5.1.1/;
-  worker-src blob:;
+  worker-src 'self' blob:;
+  manifest-src 'self';
   connect-src data: https://cdn.jsdelivr.net/npm/tesseract.js-core@v5.1.1/ https://cdn.jsdelivr.net/npm/@tesseract.js-data/;
   style-src 'unsafe-inline'; img-src 'self' data: blob:; base-uri 'none'; form-action 'self'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Expense Tracker</title>
+<meta name="theme-color" content="#fbf9f3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Expenses">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
   :root {
     color-scheme: light;
@@ -2087,6 +2095,10 @@
   $('langEn').onclick = function () { setLanguage('en'); };
   $('langZh').onclick = function () { setLanguage('zh'); };
   applyLanguage();
+  // lets the app be installed on a phone and open without signal (network first, so updates always win)
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
+  }
 </script>
 </body>
 </html>
