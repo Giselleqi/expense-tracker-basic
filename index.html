@@ -56,12 +56,12 @@
   .legend .amt { margin-left: auto; color: var(--muted); white-space: nowrap; }
 
   /* budgets */
-  #budgetBox, #backupBox { margin-top: 32px; }
-  #budgetBox summary, #backupBox summary { display: flex; align-items: center; gap: 8px; padding: 12px; background: var(--btn); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; list-style: none; }
-  #budgetBox summary::-webkit-details-marker, #backupBox summary::-webkit-details-marker { display: none; }
-  #budgetBox summary::before, #backupBox summary::before { content: '▸'; color: var(--muted); }
-  #budgetBox[open] summary::before, #backupBox[open] summary::before { content: '▾'; }
-  #budgetBox h2, #backupBox h2 { margin: 0; }
+  #budgetBox, #backupBox, #trendBox { margin-top: 32px; }
+  #budgetBox summary, #backupBox summary, #trendBox summary { display: flex; align-items: center; gap: 8px; padding: 12px; background: var(--btn); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; list-style: none; }
+  #budgetBox summary::-webkit-details-marker, #backupBox summary::-webkit-details-marker, #trendBox summary::-webkit-details-marker { display: none; }
+  #budgetBox summary::before, #backupBox summary::before, #trendBox summary::before { content: '▸'; color: var(--muted); }
+  #budgetBox[open] summary::before, #backupBox[open] summary::before, #trendBox[open] summary::before { content: '▾'; }
+  #budgetBox h2, #backupBox h2, #trendBox h2 { margin: 0; }
   #backupBox .hint { margin: 10px 0 8px; }
   #backupBox h3 { font-size: 15px; margin: 18px 0 8px; }
   #monthBreak .refund { color: var(--ok); }
@@ -150,6 +150,41 @@
   #newMethRow, #newCatRow { min-width: 0; }
   #newMethRow > button { flex: 0 0 auto; }
   #form.refunding #delMethod, #form.refunding #newMethRow { display: none !important; }
+  #form > #renameBtn { flex: 0 0 auto; font-size: 15px; padding: 4px 10px; }
+  #renameCatRow { flex: 1 1 100%; min-width: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #renameCatRow[hidden] { display: none; }
+  #renameCatRow > input { flex: 1 1 140px; min-width: 0; }
+  #renameCatRow > button { flex: 0 0 auto; }
+  .linkbtn { flex: 1 1 100%; border: 0; background: none; padding: 0; margin: 0; text-align: left; font-size: 14px; color: var(--muted); text-decoration: underline dotted; cursor: pointer; }
+  #splitBox { flex: 1 1 100%; border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: grid; gap: 8px; }
+  #splitBox[hidden] { display: none; }
+  #splitBox .hint { margin: 0; }
+  #splitBox .srow { display: flex; gap: 8px; }
+  #splitBox .srow select { flex: 1 1 auto; min-width: 0; }
+  #splitBox .srow input { flex: 0 0 110px; }
+  #splitCheck.ok { color: var(--ok); }
+  #splitCheck.bad { color: var(--over); }
+  #form.refunding #renameBtn, #form.refunding #renameCatRow, #form.refunding #splitLink, #form.refunding #splitBox { display: none !important; }
+  #exportWrap { position: relative; flex: 0 0 auto; }
+  #exportMenu { position: absolute; right: 0; top: 100%; z-index: 10; background: var(--field); border: 1px solid var(--border); border-radius: 6px; padding: 4px; display: flex; flex-direction: column; gap: 2px; min-width: 180px; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
+  #exportMenu[hidden] { display: none; }
+  #exportMenu button { border: 0; background: none; text-align: left; padding: 8px 10px; font-size: 15px; }
+  #exportMsg { min-height: 0; margin: 6px 0 0; }
+  #exportMsg:empty { display: none; }
+  #trendStatus { margin-left: auto; color: var(--muted); font-size: 14px; }
+  #trend { width: 100%; margin-top: 10px; display: block; }
+  #trendBox .hint { margin: 6px 0 0; }
+  .budget .name .ren { border: 0; background: none; padding: 0 6px; font-size: 14px; color: var(--muted); cursor: pointer; }
+  #wrapup { margin: 32px 0 0; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; background: var(--btn); }
+  #wrapup[hidden] { display: none; }
+  #wrapup .wuhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  #wrapup h2 { margin: 0; }
+  #wrapup .hint { margin: 0; }
+  #wuNums { margin: 10px 0 4px; font-size: 15px; }
+  #wuList { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 9px; font-size: 15px; }
+  #wuList .bad { color: var(--over); }
+  #wuAdvice .tip { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--border); font-size: 15px; }
+  #wrapup .row { margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -169,6 +204,7 @@
   <input type="date" id="date" required title="Date" data-i18n-title="Date">
   <select id="category" title="Category" data-i18n-title="Category"></select>
   <button type="button" id="emojiBtn"></button>
+  <button type="button" id="renameBtn" hidden>✎</button>
   <button type="button" id="delCat" hidden></button>
   <select id="method" title="Payment method" data-i18n-title="Payment method"></select>
   <button type="button" id="delMethod" hidden></button>
@@ -177,11 +213,24 @@
     <button type="button" id="addMeth" data-i18n="Add">Add</button>
     <button type="button" id="cancelMeth" data-i18n="Cancel">Cancel</button>
   </div>
+  <div id="renameCatRow" hidden>
+    <input type="text" id="renameCatName" maxlength="20" autocomplete="off" aria-label="Category name" data-i18n-aria="Category name">
+    <button type="button" id="saveRename" data-i18n="Save">Save</button>
+    <button type="button" id="resetCatName" hidden data-i18n="Original name">Original name</button>
+    <button type="button" id="cancelRename" data-i18n="Cancel">Cancel</button>
+  </div>
   <div id="newCatRow" hidden>
     <button type="button" id="newCatIcon"></button>
     <input type="text" id="newCatName" maxlength="20" autocomplete="off" placeholder="New category name (e.g. Pets)" data-i18n-ph="New category name (e.g. Pets)" aria-label="New category name" data-i18n-aria="New category name">
     <button type="button" id="addCat" data-i18n="Add">Add</button>
     <button type="button" id="cancelCat" data-i18n="Cancel">Cancel</button>
+  </div>
+  <button type="button" id="splitLink" class="linkbtn"></button>
+  <div id="splitBox" hidden>
+    <div class="hint" id="splitTotal"></div>
+    <div class="srow"><select id="splitM1" aria-label="Payment method" data-i18n-aria="Payment method"></select><input type="number" id="splitA1" min="0.01" step="0.01" inputmode="decimal" aria-label="Amount" data-i18n-aria="Amount"></div>
+    <div class="srow"><select id="splitM2" aria-label="Payment method" data-i18n-aria="Payment method"></select><input type="number" id="splitA2" min="0.01" step="0.01" inputmode="decimal" aria-label="Amount" data-i18n-aria="Amount"></div>
+    <div class="hint" id="splitCheck"></div>
   </div>
   <input type="text" id="otherLabel" placeholder="Describe it (e.g. Pets)" data-i18n-ph="Describe it (e.g. Pets)" maxlength="30" autocomplete="off" style="flex: 1 1 100%" hidden>
   <input type="text" id="note" placeholder="Note (optional)" data-i18n-ph="Note (optional)" autocomplete="off" style="flex: 1 1 100%">
@@ -212,6 +261,12 @@
   <ul class="legend" id="legend"></ul>
 </div>
 
+<details id="trendBox">
+  <summary><h2 data-i18n="Last 5 months">Last 5 months</h2><span id="trendStatus"></span></summary>
+  <svg id="trend" viewBox="0 0 300 130" role="img" aria-label="Net spending in the last 5 months" data-i18n-aria="Net spending in the last 5 months"></svg>
+  <p class="hint" id="trendNote"></p>
+</details>
+
 <details id="budgetBox">
   <summary><h2 data-i18n="Monthly budgets">Monthly budgets</h2><span id="budgetStatus"></span></summary>
   <p class="hint" data-i18n="Spending is for the selected month. Salary and budgets stay the same every month.">Spending is for the selected month. Salary and budgets stay the same every month.</p>
@@ -236,13 +291,21 @@
 </details>
 
 <h2 data-i18n="Expenses">Expenses</h2>
+<input type="search" id="search" placeholder="🔍 Search note, category, amount…" data-i18n-ph="Search note, category, amount…" aria-label="Search" data-i18n-aria="Search" autocomplete="off" style="width: 100%; margin: 0 0 8px">
 <div class="row">
   <input type="date" id="from" title="From date" data-i18n-title="From date">
   <input type="date" id="to" title="To date" data-i18n-title="To date">
   <select id="filterCat" title="Category filter" data-i18n-title="Category filter"></select>
   <button type="button" id="clear" data-i18n="Clear">Clear</button>
-  <button type="button" id="export" data-i18n="Export CSV">Export CSV</button>
+  <span id="exportWrap">
+    <button type="button" id="exportBtn" aria-haspopup="true" aria-expanded="false" data-i18n="Export ▾">Export ▾</button>
+    <div id="exportMenu" hidden>
+      <button type="button" id="copySheets" data-i18n="Copy for Sheets">Copy for Sheets</button>
+      <button type="button" id="export" data-i18n="Download CSV file">Download CSV file</button>
+    </div>
+  </span>
 </div>
+<div class="hint" id="exportMsg" role="status"></div>
 <div class="filtertotal" id="filterTotal"></div>
 <ul class="items" id="list"></ul>
 
@@ -264,7 +327,13 @@
   <div class="hint" id="backupMsg" role="status"></div>
 </details>
 
-<p id="insight" aria-live="polite"></p>
+<section id="wrapup" aria-live="polite" hidden>
+  <div class="wuhead"><h2 id="wuTitle"></h2><span class="hint" id="wuSub"></span></div>
+  <div id="wuNums"></div>
+  <ul id="wuList"></ul>
+  <div id="wuAdvice"></div>
+  <div class="row"><button type="button" id="wuBackup" data-i18n="Back up now">Back up now</button></div>
+</section>
 
 <dialog id="picker" aria-labelledby="pickerTitle">
   <p id="pickerTitle"></p>
@@ -287,6 +356,35 @@
     'Expense Tracker': '记账本',
     'Log an expense': '记录支出', 'Edit expense': '编辑支出',
     'Amount': '金额', 'Date': '日期', 'Category': '类别', 'Payment method': '付款方式',
+    '{month} wrap-up': '{month}总结', 'so far · {n} days': '截至目前 · {n} 天', 'Net {amount}': '净额 {amount}', 'No spending logged for {m} yet': '{m}还没有支出记录',
+    '{diff} more than {prev} ({pct})': '比{prev}多 {diff}（{pct}）', '{diff} less than {prev} ({pct})': '比{prev}少 {diff}（{pct}）',
+    '{diff} more than {prev} at this point ({pct})': '比{prev}同期多 {diff}（{pct}）', '{diff} less than {prev} at this point ({pct})': '比{prev}同期少 {diff}（{pct}）',
+    'Same as {prev}': '与{prev}相同', ' — on pace for {pace}': '，按此速度将达 {pace}', 'On pace for {pace} this month': '按此速度本月将达 {pace}',
+    '{cat} is {share} of spending: {amount}': '{cat}占支出的 {share}：{amount}', ' · near its {budget} budget': ' · 接近 {budget} 预算', ' · {amount} left in its budget': ' · 预算还剩 {amount}',
+    'Top shop: {shop}, {amount} across {n} visits': '最常去：{shop}，{n} 次共 {amount}', 'Top shop: {shop}, {amount} in 1 visit': '最常去：{shop}，1 次共 {amount}',
+    '{cat} is {amount} over its {budget} budget': '{cat}超出 {budget} 预算 {amount}', 'Total budget is {amount} over': '总预算超出 {amount}',
+    '{n} more categories over budget': '另有 {n} 项超出预算', 'Most paid by {method} ({amount})': '最常用 {method}（{amount}）',
+    'Trim {cat} next month ({amount} over), or raise its budget if that is realistic.': '下个月压缩{cat}（超出 {amount}），或把预算调到合理水平。',
+    'At this pace you will finish at {pace}, {over} over your {budget} budget. Cutting about {perday} a day from now keeps you on it.': '按此速度本月将花 {pace}，超出 {budget} 预算 {over}。从现在起每天少花约 {perday} 就能守住。',
+    '{cat} is {share} of spending and has no budget. Set one in Monthly budgets so it cannot creep.': '{cat}占支出的 {share}，但没有预算。到“每月预算”设一个，以免悄悄变多。',
+    '{cat} is up {jump} on {prev}. A one-off, or a new habit?': '{cat}比{prev}多了 {jump}。是一次性的，还是新习惯？',
+    '{cat} is new this month at {amount}. Worth keeping an eye on.': '{cat}本月新增 {amount}，值得留意。',
+    'You paid {shop} {n} times, {amount} in total. Even a 5% supplier discount would save {save}.': '你向 {shop} 付款 {n} 次，共 {amount}。哪怕争取 5% 折扣也能省 {save}。',
+    'Refunds are {pct} of spending. Check which supplier or item keeps coming back.': '退款占支出的 {pct}。看看是哪家供应商或哪样东西总被退。',
+    'Nothing to flag. Spending looks steady.': '没有需要留意的地方，支出平稳。',
+    'You have not backed up yet. Your data lives only in this browser.': '你还没有备份过。数据只保存在这个浏览器里。', 'Last backup was {n} days ago.': '上次备份是 {n} 天前。', 'Back up now': '立即备份',
+    'Search note, category, amount…': '搜索备注、类别、金额…', 'Search': '搜索', 'Export ▾': '导出 ▾', 'Copy for Sheets': '复制到表格', 'Download CSV file': '下载 CSV 文件',
+    'Copied {n} rows. Open Google Sheets, tap a cell and paste.': '已复制 {n} 行。打开 Google 表格，点一个单元格并粘贴。',
+    'Could not copy. Use Download CSV file instead.': '无法复制。请改用“下载 CSV 文件”。',
+    'Last 5 months': '近 5 个月', 'Net spending in the last 5 months': '近 5 个月的净支出',
+    '{m} {cur} · avg {avg}': '{m} {cur} · 平均 {avg}', '{m} is {diff} above the average of the 4 months before': '{m}比之前 4 个月的平均值高 {diff}',
+    '{m} is {diff} below the average of the 4 months before': '{m}比之前 4 个月的平均值低 {diff}',
+    'Rename {c}': '重命名 {c}', 'Category name': '类别名称', 'Original name': '恢复原名',
+    'Could not save the new name — browser storage is blocked.': '无法保存新名称——浏览器存储被禁用。',
+    '✂ Split payment': '✂ 拆分付款', 'Use one payment method': '改用单一付款方式',
+    'Total {amount} · must add up': '总额 {amount} · 必须相加一致', 'Add up to {total} (now {now})': '合计须为 {total}（现为 {now}）',
+    'Enter the amount first, then split it.': '请先输入金额，再拆分。', 'Choose two different payment methods.': '请选择两种不同的付款方式。',
+    'The two amounts must add up to the total.': '两笔金额之和必须等于总额。',
     '➕ New payment method…': '➕ 新建付款方式…', 'New payment method (e.g. Cheque)': '新付款方式名称（例如：支票）', 'New payment method': '新付款方式',
     'Remove payment method': '删除付款方式', 'Enter a payment method name.': '请输入付款方式名称。',
     'Payment method names can be up to 20 characters.': '付款方式名称最多 20 个字符。',
@@ -398,19 +496,19 @@
                 '🏪', '🏬', '🧺', '🏷️', '👕', '👖', '🧥', '👠', '🎒', '💎', '🧢', '🪞', '🏧', '🎽',
                 '💇', '💇‍♂️', '💇‍♀️', '✂️', '💈', '🪒', '💅', '💆', '🧔', '🧑‍🦲', '🧖', '🚿'];
   // categories the user added: [{name, icon}], saved under basic_cats
-  var customCats = [], MAX_CUSTOM = 12;
+  var customCats = [], MAX_CUSTOM = 12, catAlias = {}; // catAlias: built-in category -> the name you prefer
   var showOther = false;
   var REFUND = '__refund__'; // the dropdown's "record a refund" choice
   var NEW = '__new__', newIcon = '⭐'; // NEW is the dropdown's "add a category" choice
   function cleanCatName(n) { return String(n || '').replace(/\s+/g, ' ').trim(); }
-  function catProblem(n) {
+  function catProblem(n, self) {
     if (!n) return 'Enter a category name.';
     if (n.length > 20) return 'Category names can be up to 20 characters.';
     if (/[,:|]/.test(n) || /^__proto__$/i.test(n)) return 'Category names cannot contain commas, colons or |.';
     var low = n.toLowerCase();
-    if (CATEGORIES.some(function (c) { return c.toLowerCase() === low; }) ||
-        BUILTIN.some(function (c) { return tr(c).toLowerCase() === low; })) return 'That category already exists.';
-    if (customCats.length >= MAX_CUSTOM) return 'You can add up to 12 of your own categories.';
+    if (CATEGORIES.some(function (c) { return c !== self && (c.toLowerCase() === low || catLabel(c).toLowerCase() === low); }) ||
+        BUILTIN.some(function (c) { return c !== self && tr(c).toLowerCase() === low; })) return 'That category already exists.';
+    if (!self && customCats.length >= MAX_CUSTOM) return 'You can add up to 12 of your own categories.';
     return '';
   }
   function addCat(name, icon) {
@@ -433,10 +531,19 @@
   } catch (e) {}
   function iconOf(c) { return customIcons[c] || ICONS[c] || ''; }
   // display only: stored data, option values and the CSV keep the plain name
-  function withIcon(c) { var i = iconOf(c); return i ? i + ' ' + tr(c) : tr(c); }
+  // a built-in category can be shown under a name you prefer (the stored name never changes)
+  try {
+    var savedNames = JSON.parse(localStorage.getItem('basic_catnames')) || {};
+    BUILTIN.forEach(function (c) { if (c !== 'Other' && typeof savedNames[c] === 'string' && savedNames[c].trim()) catAlias[c] = savedNames[c].trim().slice(0, 20); });
+  } catch (e) {}
+  function catLabel(c) { return catAlias[c] || tr(c); }   // what the screen shows
+  function catName(c) { return catAlias[c] || c; }        // what exports show
+  function saveCatNames() { try { localStorage.setItem('basic_catnames', JSON.stringify(catAlias)); return true; } catch (e) { return false; } }
+  function withIcon(c) { var i = iconOf(c); return i ? i + ' ' + catLabel(c) : catLabel(c); }
   // an expense in 'Other' can carry its own name; stored data keeps category 'Other' plus label
   function catText(x) { return x.label ? (iconOf(x.category) ? iconOf(x.category) + ' ' : '') + x.label : withIcon(x.category); }
   function catPlain(x) { return x.label ? x.category + ': ' + x.label : x.category; }
+  function catShown(x) { return x.label ? x.category + ': ' + x.label : catName(x.category); }
   var METHODS = ['Cash', 'Credit card', 'Debit card', 'Bank transfer', 'Mobile pay'];
   // payment methods the user typed in, saved under basic_methods
   var BUILTIN_METHODS = METHODS.slice(), customMethods = [], MAX_METHODS = 12, NEWM = '__newm__';
@@ -509,6 +616,7 @@
     x.label = x.category === 'Other' && typeof x.label === 'string' ? x.label.trim() : '';
     if (x.amount < 0) x.refundOf = typeof x.refundOf === 'string' ? x.refundOf : ''; else delete x.refundOf;
     x.method = adoptMethod(x.method) || 'Cash';
+    if (x.splits) { var okSplits = x.amount > 0 && Array.isArray(x.splits) && x.splits.length === 2 && x.splits.every(function (q) { return q && adoptMethod(q.method) && q.amount > 0; }); if (!okSplits) delete x.splits; else x.method = x.splits[0].method; }
   });
 
   // salary and total budget apply to every month; pct, when set, makes the total follow the salary
@@ -562,6 +670,7 @@
     var sel = $('method'), v = sel.value;
     sel.textContent = '';
     fillSelect(sel, METHODS);
+    if (typeof fillSplitSelects === 'function') fillSplitSelects();
     var o = document.createElement('option'); o.value = NEWM; o.textContent = tr('➕ New payment method…');
     sel.appendChild(o);
     sel.value = METHODS.indexOf(v) >= 0 ? v : 'Cash';
@@ -574,6 +683,50 @@
     $('delMethod').textContent = '✕ ' + tr('Remove payment method');
     if (adding) $('newMethName').focus();
   }
+  // ---- split one payment between two methods ----
+  var splitOn = false;
+  function methodParts(x) { return x.splits && x.splits.length ? x.splits : [{ method: x.method, amount: x.amount }]; }
+  function methodText(x) { return x.splits && x.splits.length ? x.splits.map(function (s) { return tr(s.method) + ' ' + money.format(s.amount); }).join(' + ') : tr(x.method); }
+  function methodPlain(x) { return x.splits && x.splits.length ? x.splits.map(function (s) { return s.method + ' ' + s.amount.toFixed(2); }).join(' + ') : x.method; }
+  function fillSplitSelects() {
+    ['splitM1', 'splitM2'].forEach(function (id) {
+      var sel = $(id), v = sel.value; sel.textContent = '';
+      fillSelect(sel, METHODS);
+      sel.value = METHODS.indexOf(v) >= 0 ? v : (id === 'splitM1' ? 'Cash' : (METHODS[1] || 'Cash'));
+    });
+  }
+  function cents(v) { return Math.round((parseFloat(v) || 0) * 100); }
+  function splitCheck() {
+    var total = cents($('amount').value), a1 = cents($('splitA1').value), a2 = cents($('splitA2').value), el = $('splitCheck');
+    $('splitTotal').textContent = total > 0 ? tr('Total {amount} · must add up', { amount: money.format(total / 100) }) : tr('Enter the amount first, then split it.');
+    if (!(total > 0) || !(a1 > 0 || a2 > 0)) { el.textContent = ''; el.className = 'hint'; return; }
+    if (a1 + a2 === total) { el.textContent = '✓ ' + money.format(a1 / 100) + ' + ' + money.format(a2 / 100) + ' = ' + money.format(total / 100); el.className = 'hint ok'; }
+    else { el.textContent = tr('Add up to {total} (now {now})', { total: money.format(total / 100), now: money.format((a1 + a2) / 100) }); el.className = 'hint bad'; }
+  }
+  function setSplit(on, parts) {
+    splitOn = on;
+    $('splitBox').hidden = !on;
+    $('method').hidden = on;
+    if (on) { $('newMethRow').hidden = true; $('delMethod').hidden = true; }
+    $('splitLink').textContent = tr(on ? 'Use one payment method' : '✂ Split payment');
+    if (on) {
+      fillSplitSelects();
+      if (parts) { $('splitM1').value = parts[0].method; $('splitM2').value = parts[1].method; $('splitA1').value = parts[0].amount.toFixed(2); $('splitA2').value = parts[1].amount.toFixed(2); }
+      else {
+        var m = $('method').value; if (METHODS.indexOf(m) >= 0) $('splitM1').value = m;
+        if ($('splitM2').value === $('splitM1').value) $('splitM2').value = METHODS.filter(function (x) { return x !== $('splitM1').value; })[0] || 'Cash';
+        $('splitA1').value = ''; $('splitA2').value = '';
+      }
+    } else { updateMethodUi(); }
+    splitCheck();
+  }
+  $('splitLink').onclick = function () {
+    if (!splitOn && !(cents($('amount').value) > 0)) { say('Enter the amount first, then split it.'); $('amount').focus(); return; }
+    say(''); setSplit(!splitOn);
+  };
+  $('amount').addEventListener('input', function () { if (splitOn) { var t = cents($('amount').value), a1 = cents($('splitA1').value); if (a1 > 0 && a1 < t) $('splitA2').value = ((t - a1) / 100).toFixed(2); splitCheck(); } });
+  $('splitA1').addEventListener('input', function () { var t = cents($('amount').value), a1 = cents($('splitA1').value); if (t > 0 && a1 > 0 && a1 < t) $('splitA2').value = ((t - a1) / 100).toFixed(2); splitCheck(); });
+  $('splitA2').addEventListener('input', function () { var t = cents($('amount').value), a2 = cents($('splitA2').value); if (t > 0 && a2 > 0 && a2 < t) $('splitA1').value = ((t - a2) / 100).toFixed(2); splitCheck(); });
   function closeNewMeth() { $('newMethName').value = ''; if ($('method').value === NEWM) $('method').value = 'Cash'; updateMethodUi(); }
   $('method').addEventListener('change', updateMethodUi);
   $('addMeth').onclick = function () {
@@ -605,18 +758,79 @@
   };
 
   // ---- emoji picker: choose the icon for a category ----
+  var renamingCat = null;
   function updateEmojiBtn() {
     var c = $('category').value, adding = c === NEW;
     $('newCatRow').hidden = !adding;
     $('emojiBtn').hidden = adding;
+    if (adding) { $('renameBtn').hidden = true; closeRename(); }
     $('delCat').hidden = adding || BUILTIN.indexOf(c) >= 0;
     $('delCat').textContent = '✕ ' + tr('Remove category');
     $('newCatIcon').textContent = newIcon; $('newCatIcon').title = tr('Edit emoji');
     if (adding) { $('otherLabel').hidden = true; $('newCatName').focus(); return; }
+    var canRename = CATEGORIES.indexOf(c) >= 0 && c !== 'Other';
+    $('renameBtn').hidden = !canRename; $('renameBtn').title = canRename ? tr('Rename {c}', { c: catLabel(c) }) : '';
+    if (!canRename || $('renameCatRow').hidden === false && renamingCat !== c) closeRename();
     $('emojiBtn').textContent = '🙂';
-    $('emojiBtn').title = tr('Edit the emoji for {c}', { c: tr(c) });
+    $('emojiBtn').title = tr('Edit the emoji for {c}', { c: catLabel(c) });
     $('otherLabel').hidden = c !== 'Other';
   }
+  // ---- rename a category ----
+  function renameCat(c, name) { // returns a message when the name is not allowed, otherwise ''
+    name = cleanCatName(name);
+    if (!name) return 'Enter a category name.';
+    if (BUILTIN.indexOf(c) >= 0) {
+      if (name === catLabel(c)) return '';
+      var bad = catProblem(name, c); if (bad) return bad;
+      if (name.toLowerCase() === c.toLowerCase()) delete catAlias[c]; else catAlias[c] = name;
+      return saveCatNames() ? '' : 'Could not save the new name — browser storage is blocked.';
+    }
+    if (name === c) return '';
+    var problem = catProblem(name, c); if (problem) return problem;
+    CATEGORIES[CATEGORIES.indexOf(c)] = name;
+    customCats.forEach(function (x) { if (x.name === c) x.name = name; });
+    ICONS[name] = ICONS[c]; delete ICONS[c];
+    if (customIcons[c]) { customIcons[name] = customIcons[c]; delete customIcons[c]; }
+    if (budgets[c] !== undefined) { budgets[name] = budgets[c]; delete budgets[c]; }
+    expenses.forEach(function (x) { if (x.category === c) x.category = name; });
+    var ok = saveAll() && saveCats();
+    try { localStorage.setItem('basic_icons', JSON.stringify(customIcons)); } catch (e) { ok = false; }
+    return ok ? '' : 'Could not save the new name — browser storage is blocked.';
+  }
+  function closeRename() { $('renameCatRow').hidden = true; renamingCat = null; }
+  function openRename() {
+    var c = $('category').value;
+    if (CATEGORIES.indexOf(c) < 0 || c === 'Other') return;
+    renamingCat = c;
+    $('renameCatName').value = BUILTIN.indexOf(c) >= 0 ? catLabel(c) : c;
+    $('resetCatName').hidden = !catAlias[c];
+    $('renameCatRow').hidden = false;
+    $('renameCatName').focus(); $('renameCatName').select();
+  }
+  function afterRename(selectName) {
+    rebuildCategorySelects();
+    if (selectName && CATEGORIES.indexOf(selectName) >= 0) $('category').value = selectName;
+    refreshIcons(); render();
+  }
+  $('renameBtn').onclick = function () { if ($('renameCatRow').hidden) openRename(); else closeRename(); };
+  $('cancelRename').onclick = closeRename;
+  $('saveRename').onclick = function () {
+    var c = renamingCat, name = $('renameCatName').value;
+    if (!c) return;
+    var msg = renameCat(c, name);
+    if (msg) { say(msg); return; }
+    say(''); closeRename();
+    afterRename(BUILTIN.indexOf(c) >= 0 ? c : cleanCatName(name));
+  };
+  $('resetCatName').onclick = function () {
+    var c = renamingCat; if (!c) return;
+    delete catAlias[c]; if (!saveCatNames()) say('Could not save the new name — browser storage is blocked.');
+    closeRename(); afterRename(c);
+  };
+  $('renameCatName').onkeydown = function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); $('saveRename').onclick(); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeRename(); }
+  };
   function refreshIcons() {
     ['category', 'filterCat', 'dashCat', 'method'].forEach(function (id) {
       Array.prototype.forEach.call($(id).options, function (o) { o.textContent = o.value === NEWM ? tr('➕ New payment method…') : o.value === NEW ? tr('➕ New category…') : o.value === REFUND ? tr('↩ Refund…') : o.value ? withIcon(o.value) : tr('All categories'); });
@@ -644,7 +858,7 @@
   }
   function openPicker() {
     var c = $('category').value;
-    pickEmoji(tr('Choose an emoji for {c}', { c: tr(c) }), iconOf(c),
+    pickEmoji(tr('Choose an emoji for {c}', { c: catLabel(c) }), iconOf(c),
       function (emoji) { setIcon(c, emoji); }, function () { setIcon(c, null); });
   }
   // ---- your own categories: added from the dropdown ----
@@ -775,7 +989,7 @@
     labelForm();
     $('cancel').hidden = true; $('keepWrap').hidden = true;
     stopReading();
-    updateEmojiBtn(); updateMethodUi();
+    updateEmojiBtn(); updateMethodUi(); setSplit(false); closeRename();
   }
   $('cancel').onclick = function () { resetForm(); say(''); };
 
@@ -784,9 +998,16 @@
     say('');
     if (refund) { submitRefund(); return; }
     if ($('category').value === NEW) { say('Choose or add a category first.'); return; }
-    if ($('method').value === NEWM) { say('Choose or add a payment method first.'); return; }
+    if (!splitOn && $('method').value === NEWM) { say('Choose or add a payment method first.'); return; }
     var amount = Math.round(parseFloat($('amount').value) * 100) / 100;
     if (!(amount > 0)) { say('Enter an amount greater than 0.'); return; }
+    var splits = null;
+    if (splitOn) {
+      var sa1 = cents($('splitA1').value), sa2 = cents($('splitA2').value);
+      if ($('splitM1').value === $('splitM2').value) { say('Choose two different payment methods.'); return; }
+      if (!(sa1 > 0 && sa2 > 0) || sa1 + sa2 !== Math.round(amount * 100)) { say('The two amounts must add up to the total.'); return; }
+      splits = [{ method: $('splitM1').value, amount: sa1 / 100 }, { method: $('splitM2').value, amount: sa2 / 100 }];
+    }
     var existing = editingId && expenses.filter(function (x) { return x.id === editingId; })[0];
     var file = $('receipt').files[0];
     if (file && file.type.indexOf('image/') !== 0) { say('Receipt must be an image file.'); return; }
@@ -795,9 +1016,10 @@
       var rec = {
         id: existing ? existing.id : Date.now() + '-' + Math.random().toString(36).slice(2, 7),
         amount: amount, date: $('date').value, category: $('category').value,
-        method: $('method').value, note: $('note').value.trim(), receipt: receipt,
+        method: splits ? splits[0].method : $('method').value, note: $('note').value.trim(), receipt: receipt,
         label: $('category').value === 'Other' ? $('otherLabel').value.trim() : ''
       };
+      if (splits) rec.splits = splits;
       var backup = expenses.slice();
       if (existing) expenses[expenses.indexOf(existing)] = rec; else expenses.push(rec);
       if (existing) { // its refunds follow it if the category or payment method changed
@@ -887,7 +1109,7 @@
     editingId = x.id;
     if (x.category === 'Other' && !showOther) { showOther = true; rebuildCategorySelects(); }
     $('amount').value = x.amount; $('date').value = x.date; $('category').value = x.category;
-    $('method').value = x.method; updateMethodUi(); $('note').value = x.note; $('receipt').value = '';
+    $('method').value = x.method; updateMethodUi(); setSplit(!!(x.splits && x.splits.length === 2), x.splits); $('note').value = x.note; $('receipt').value = '';
     $('otherLabel').value = x.label || '';
     $('removeReceipt').checked = false;
     updateEmojiBtn();
@@ -1119,6 +1341,11 @@
       customCats.forEach(function (c) { lines.push(c.name + ', ' + (iconOf(c.name) || c.icon)); });
       lines.push('');
     }
+    if (Object.keys(catAlias).length) {
+      lines.push('CATEGORY NAMES');
+      Object.keys(catAlias).forEach(function (c) { lines.push(c + ', ' + catAlias[c]); });
+      lines.push('');
+    }
     if (customMethods.length) {
       lines.push('PAYMENT METHODS');
       customMethods.forEach(function (m) { lines.push(m); });
@@ -1126,7 +1353,7 @@
     }
     lines.push('EXPENSES', 'date, category, payment, amount, note');
     expenses.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (x) {
-      lines.push([x.date, catPlain(x).replace(/,/g, ' '), x.method, x.amount.toFixed(2), x.note.replace(/[\r\n]+/g, ' ')].join(', '));
+      lines.push([x.date, catPlain(x).replace(/,/g, ' '), methodPlain(x), x.amount.toFixed(2), x.note.replace(/[\r\n]+/g, ' ')].join(', '));
     });
     lines.push('', 'BUDGETS');
     CATEGORIES.forEach(function (c) { if (budgets[c] > 0) lines.push(c + ', ' + budgets[c]); });
@@ -1152,21 +1379,23 @@
     }
     if (!navigator.clipboard) return manual();
     navigator.clipboard.writeText(text).then(function () {
+      markBackup();
       note(function () { return tr('Copied {what}. Paste them into your notes app. Receipt photos are not included.', { what: backupSummary() }); });
     }, manual);
   };
   if (navigator.share) {
     $('shareNote').hidden = false;
     $('shareNote').onclick = function () {
-      navigator.share({ title: tr('My expense backup'), text: backupText() }).catch(function () {});
+      navigator.share({ title: tr('My expense backup'), text: backupText() }).then(markBackup, function () {});
     };
   }
   $('saveFile').onclick = function () {
-    var blob = new Blob([JSON.stringify({ app: 'expense-tracker', version: 1, expenses: expenses, budgets: budgets, income: income, icons: customIcons, categories: customCats, methods: customMethods })], { type: 'application/json' });
+    var blob = new Blob([JSON.stringify({ app: 'expense-tracker', version: 1, expenses: expenses, budgets: budgets, income: income, icons: customIcons, categories: customCats, methods: customMethods, catNames: catAlias })], { type: 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = 'expense-backup-' + todayStr() + '.json';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    markBackup();
     note(function () { return tr('Saving {what}, with receipts. Keep the file somewhere private.', { what: backupSummary() }); });
   };
 
@@ -1174,7 +1403,17 @@
     v = String(v).trim().toLowerCase();
     return list.filter(function (x) { return x.toLowerCase() === v; })[0];
   }
-  function cleanExpense(date, category, method, amount, text, label) {
+  function cleanSplits(list, amount) {
+    if (!Array.isArray(list) || list.length !== 2 || !(+amount > 0)) return null;
+    var out = [], total = 0;
+    for (var i = 0; i < 2; i++) {
+      var s = list[i], m = s && (pick(METHODS, s.method) || adoptMethod(s.method)), a = Math.round(parseFloat(s && s.amount) * 100);
+      if (!m || !(a > 0)) return null;
+      out.push({ method: m, amount: a / 100 }); total += a;
+    }
+    return total === Math.round(+amount * 100) && out[0].method !== out[1].method ? out : null;
+  }
+  function cleanExpense(date, category, method, amount, text, label, splits) {
     var d = /^(\d{4})-(\d\d?)-(\d\d?)$/.exec(String(date).trim());
     if (!d) return null;
     var t = new Date(+d[1], d[2] - 1, +d[3]);
@@ -1183,12 +1422,15 @@
     if (String(category).trim() === '') return null;
     var om = /^other\s*:\s*(.+)$/i.exec(String(category).trim());
     if (om) { category = 'Other'; label = om[1]; }
-    return {
+    var made = {
       id: Date.now() + '-' + Math.random().toString(36).slice(2, 7),
       date: d[1] + '-' + pad(+d[2]) + '-' + pad(+d[3]), category: pick(CATEGORIES, category) || 'Other',
       label: pick(CATEGORIES, category) === 'Other' || !pick(CATEGORIES, category) ? String(label || '').trim().slice(0, 30) : '',
       method: m, amount: +a, note: String(text || '').trim(), receipt: ''
     };
+    var sp = splits ? cleanSplits(splits, a) : null;
+    if (sp) { made.splits = sp; made.method = sp[0].method; }
+    return made;
   }
   function parseNote(text) {
     var out = { expenses: [], budgets: {}, income: {}, bad: [], ended: false, found: false }, section = '';
@@ -1196,18 +1438,25 @@
       var line = raw.replace(/ /g, ' ').trim();
       if (!line) return;
       var u = line.toUpperCase();
-      if (u === 'EXPENSES' || u === 'BUDGETS' || u === 'INCOME' || u === 'CATEGORIES' || u === 'PAYMENT METHODS') { section = u; out.found = true; return; }
+      if (u === 'EXPENSES' || u === 'BUDGETS' || u === 'INCOME' || u === 'CATEGORIES' || u === 'PAYMENT METHODS' || u === 'CATEGORY NAMES') { section = u; out.found = true; return; }
       if (u === 'END OF BACKUP') { section = ''; out.ended = true; return; }
       if (!section || /^date\s*,/i.test(line)) return;
       var p = line.split(',');
       if (section === 'PAYMENT METHODS') { adoptMethod(line); return; }
+      if (section === 'CATEGORY NAMES') {
+        var bc = pick(BUILTIN, p[0]), bn = cleanCatName(p.slice(1).join(','));
+        if (bc && bc !== 'Other' && bn && !catProblem(bn, bc)) { catAlias[bc] = bn; out.renamed = true; } else out.bad.push(line);
+        return;
+      }
       if (section === 'CATEGORIES') {
         var cn = cleanCatName(p[0]);
         if (pick(CATEGORIES, cn) || addCat(cn, (p[1] || '').trim())) out.addedCats = true; else out.bad.push(line);
         return;
       }
       if (section === 'EXPENSES') {
-        var x = p.length >= 4 && cleanExpense(p[0], p[1], p[2], p[3], p.slice(4).join(',').trim());
+        var pay = p[2], sp = null, sm = /^(.+?)\s+(\d+(?:\.\d{1,2})?)\s*\+\s*(.+?)\s+(\d+(?:\.\d{1,2})?)$/.exec(String(pay).trim());
+        if (sm) { sp = [{ method: sm[1], amount: sm[2] }, { method: sm[3], amount: sm[4] }]; pay = sm[1]; }
+        var x = p.length >= 4 && cleanExpense(p[0], p[1], pay, p[3], p.slice(4).join(',').trim(), undefined, sp);
         if (x) out.expenses.push(x); else out.bad.push(line);
       } else if (section === 'INCOME') {
         var key = pick(['salary', 'total', 'percent'], p[0]), n = parseFloat(p[1]);
@@ -1261,6 +1510,7 @@
     var r = parseNote($('noteBox').value);
     if (r.addedCats) { saveCats(); rebuildCategorySelects(); }
     saveMethods(); rebuildMethodSelect();
+    if (r.renamed) { saveCatNames(); rebuildCategorySelects(); refreshIcons(); render(); }
     if (!r.found || (!r.expenses.length && !Object.keys(r.budgets).length && !Object.keys(r.income).length)) {
       noteText('No backup found in that text. Copy the whole note, starting at "EXPENSE BACKUP", and paste it here.');
       return;
@@ -1286,13 +1536,17 @@
       try { data = JSON.parse(fr.result); } catch (e) {}
       if (!data || data.app !== 'expense-tracker' || !Array.isArray(data.expenses)) { noteText('That is not an expense backup file.'); return; }
       var list = [], skipped = 0;
+      if (data.catNames && typeof data.catNames === 'object') {
+        BUILTIN.forEach(function (c) { var n = cleanCatName(data.catNames[c]); if (c !== 'Other' && n && !catProblem(n, c)) catAlias[c] = n; });
+        saveCatNames(); rebuildCategorySelects();
+      }
       if (Array.isArray(data.methods)) data.methods.forEach(function (m) { if (typeof m === 'string') adoptMethod(m); });
       if (Array.isArray(data.categories)) {
         data.categories.forEach(function (c) { if (c && typeof c.name === 'string') addCat(c.name, c.icon); });
         saveCats(); rebuildCategorySelects();
       }
       data.expenses.forEach(function (o) {
-        var x = o && cleanExpense(o.date, o.category, o.method, o.amount, o.note, o.label);
+        var x = o && cleanExpense(o.date, o.category, o.method, o.amount, o.note, o.label, o.splits);
         if (!x) { skipped++; return; }
         if (typeof o.id === 'string') x.id = o.id;
         if (x.amount < 0) x.refundOf = typeof o.refundOf === 'string' ? o.refundOf : '';
@@ -1317,14 +1571,22 @@
   };
 
   // ---- filters ----
+  function matchesSearch(x, words) {
+    if (!words.length) return true;
+    var hay = [x.note, x.label, catLabel(x.category), catName(x.category), x.category, methodPlain(x), methodText(x),
+      Math.abs(x.amount).toFixed(2), isRefund(x) ? 'refund ' + tr('Refund') : ''].join(' ').toLowerCase();
+    return words.every(function (w) { return hay.indexOf(w) >= 0 || (/[-\/]/.test(w) && x.date.indexOf(w.replace(/\//g, '-')) >= 0); });
+  }
   function filtered() {
     var f = $('from').value, t = $('to').value, c = $('filterCat').value;
+    var words = $('search').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return expenses.filter(function (x) {
-      return (!f || x.date >= f) && (!t || x.date <= t) && (!c || x.category === c);
+      return (!f || x.date >= f) && (!t || x.date <= t) && (!c || x.category === c) && matchesSearch(x, words);
     }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
   }
   ['from', 'to', 'filterCat'].forEach(function (id) { $(id).onchange = renderList; });
-  $('clear').onclick = function () { $('from').value = ''; $('to').value = ''; $('filterCat').value = ''; renderList(); };
+  $('search').oninput = renderList;
+  $('clear').onclick = function () { $('from').value = ''; $('to').value = ''; $('filterCat').value = ''; $('search').value = ''; renderList(); };
   $('month').onchange = function () { if (!$('month').value) $('month').value = todayStr().slice(0, 7); renderDashboard(); };
   $('dashCat').onchange = renderDashboard;
 
@@ -1334,13 +1596,43 @@
     if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; // stop spreadsheet formula injection
     return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
   }
+  // Export menu: copy for Google Sheets, or download a file
+  function closeExport() { $('exportMenu').hidden = true; $('exportBtn').setAttribute('aria-expanded', 'false'); }
+  $('exportBtn').onclick = function (e) {
+    e.stopPropagation();
+    var open = $('exportMenu').hidden;
+    $('exportMenu').hidden = !open; $('exportBtn').setAttribute('aria-expanded', String(open));
+  };
+  document.addEventListener('click', function (e) { if (!$('exportWrap').contains(e.target)) closeExport(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeExport(); });
+  function sheetCell(v) { v = String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' '); return /^[=+\-@]/.test(v) ? "'" + v : v; }
+  $('copySheets').onclick = function () {
+    closeExport();
+    var rows = filtered().slice().reverse();
+    if (!rows.length) { say('Nothing to export for the current filters.'); return; }
+    say('');
+    var lines = [['Date', 'Category', 'Payment method', 'Amount', 'Note', 'Receipt attached', 'Refund'].join('\t')];
+    rows.forEach(function (x) {
+      lines.push([x.date, sheetCell(catShown(x)), sheetCell(methodPlain(x)), x.amount.toFixed(2), sheetCell(x.note), x.receipt ? 'Yes' : 'No', isRefund(x) ? 'Yes' : 'No'].join('\t'));
+    });
+    var text = lines.join('\n') + '\n';
+    function done(ok) { show('exportMsg', function () { return tr(ok ? 'Copied {n} rows. Open Google Sheets, tap a cell and paste.' : 'Could not copy. Use Download CSV file instead.', { n: rows.length }); }); }
+    function fallback() {
+      var ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (err) {}
+      ta.remove(); done(ok);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, fallback); else fallback();
+  };
   $('export').onclick = function () {
+    closeExport();
     var rows = filtered().slice().reverse();
     if (!rows.length) { say('Nothing to export for the current filters.'); return; }
     say('');
     var lines = [['Date', 'Category', 'Payment method', 'Amount', 'Note', 'Receipt attached', 'Refund'].join(',')];
     rows.forEach(function (x) {
-      lines.push([x.date, csvCell(catPlain(x)), csvCell(x.method), x.amount.toFixed(2), csvCell(x.note), x.receipt ? 'Yes' : 'No', isRefund(x) ? 'Yes' : 'No'].join(','));
+      lines.push([x.date, csvCell(catShown(x)), csvCell(methodPlain(x)), x.amount.toFixed(2), csvCell(x.note), x.receipt ? 'Yes' : 'No', isRefund(x) ? 'Yes' : 'No'].join(','));
     });
     var blob = new Blob(['﻿' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
     var a = document.createElement('a');
@@ -1395,7 +1687,7 @@
       seg.setAttribute('stroke-dashoffset', -offset);
       seg.setAttribute('transform', 'rotate(-90 21 21)');
       var title = document.createElementNS(SVGNS, 'title');
-      title.textContent = tr(c) + ': ' + money.format(v);
+      title.textContent = catLabel(c) + ': ' + money.format(v);
       seg.appendChild(title);
       svg.appendChild(seg);
       offset += len;
@@ -1413,6 +1705,8 @@
       legend.appendChild(li);
     }
 
+    renderTrend();
+
     // budgets
     monthByCat = byCat;
     var box = $('budgets');
@@ -1422,12 +1716,24 @@
     CATEGORIES.forEach(function (c) {
       var row = document.createElement('div'); row.className = 'budget'; row.dataset.cat = c;
       var name = document.createElement('div'); name.className = 'name'; name.textContent = withIcon(c);
+      if (c !== 'Other') {
+        var ren = document.createElement('button'); ren.type = 'button'; ren.className = 'ren'; ren.textContent = '✎';
+        ren.title = tr('Rename {c}', { c: catLabel(c) }); ren.setAttribute('aria-label', ren.title);
+        ren.onclick = function () {
+          var v = prompt(tr('Rename {c}', { c: catLabel(c) }), BUILTIN.indexOf(c) >= 0 ? catLabel(c) : c);
+          if (v === null) return;
+          var msg = renameCat(c, v);
+          if (msg) { alert(tr(msg)); return; }
+          afterRename($('category').value === c && BUILTIN.indexOf(c) < 0 ? cleanCatName(v) : null);
+        };
+        name.appendChild(ren);
+      }
       var meter = document.createElement('div'); meter.className = 'meter'; meter.appendChild(document.createElement('div'));
       var detail = document.createElement('div'); detail.className = 'detail';
       var lab = document.createElement('span'); lab.textContent = tr('Budget');
       var inp = document.createElement('input');
       inp.type = 'number'; inp.min = '0'; inp.step = '1'; inp.className = 'bin'; inp.placeholder = tr('none');
-      inp.setAttribute('aria-label', tr('{c} monthly budget', { c: tr(c) }));
+      inp.setAttribute('aria-label', tr('{c} monthly budget', { c: catLabel(c) }));
       if (budgets[c] > 0) inp.value = budgets[c];
       inp.oninput = function () {
         var v = parseFloat(inp.value);
@@ -1523,43 +1829,133 @@
     if (uiLang === 'zh') return +m.slice(5, 7) + '月';
     return new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, 1).toLocaleString('en-US', { month: 'short' });
   }
-  function updateInsight(byCat) {
-    var m = $('month').value, zh = uiLang === 'zh';
-    var inMonth = function (month) { return expenses.filter(function (x) { return x.date.slice(0, 7) === month; }); };
-    var total = sum(inMonth(m));
-    var gross = sum(CATEGORIES.map(function (c) { return { amount: Math.max(0, byCat[c]) }; }));
-    if (!(gross > 0)) {
-      $('insight').textContent = zh ? monthName(m) + '还没有支出记录' : 'No spending logged for ' + monthName(m) + ' yet';
-      return;
-    }
-
-    var most = Math.max.apply(null, CATEGORIES.map(function (c) { return byCat[c]; }));
-    var tops = CATEGORIES.filter(function (c) { return byCat[c] === most; });
-    var names = tops.map(withIcon).join(zh ? '、' : ' & '), share = Math.round(most / gross * 100) + '%';
-    var text = zh
-      ? monthName(m) + (tops.length > 1 ? '支出最多（并列）：' : '支出最多：') + names + '（' + share + '）'
-      : names + (tops.length > 1 ? ' tie for top in ' : ' tops ') + monthName(m) + ' (' + share + ')';
-
-    // second half: an over-budget warning matters most, otherwise compare with the month before
-    var over = CATEGORIES.filter(function (c) { return budgets[c] > 0 && byCat[c] > budgets[c]; });
-    var d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 2, 1);
-    var prev = d.getFullYear() + '-' + pad(d.getMonth() + 1), before = sum(inMonth(prev));
-    if (over.length > 1) {
-      text += ' · ' + (zh ? over.length + ' 项超出预算' : over.length + ' over budget');
-    } else if (over.length) {
-      var who = tops.length === 1 && over[0] === tops[0] ? '' : tr(over[0]);
-      var excess = money.format(byCat[over[0]] - budgets[over[0]]);
-      text += ' · ' + (zh ? who + '超出预算 ' + excess : (who ? who + ' ' : '') + excess + ' over budget');
-    } else if (before) {
-      var diff = Math.round((total - before) * 100) / 100, by = money.format(Math.abs(diff));
-      if (zh) text += ' · ' + (diff ? '总额比' + monthName(prev) + (diff > 0 ? '多 ' : '少 ') + by : '总额与' + monthName(prev) + '相同');
-      else text += diff
-        ? ' · total ' + (diff > 0 ? 'up ' : 'down ') + by + ' vs ' + monthName(prev)
-        : ' · total same as ' + monthName(prev);
-    }
-    $('insight').textContent = text;
+  function monthLong(m) {
+    if (uiLang === 'zh') return +m.slice(0, 4) + '年' + (+m.slice(5, 7)) + '月';
+    return new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' });
   }
+  function markBackup() { try { localStorage.setItem('basic_lastbackup', String(Date.now())); } catch (e) {} updateInsight(monthByCat); }
+  // the wrap-up card at the bottom: facts about the selected month, then plain advice
+  function updateInsight(byCat) {
+    var m = $('month').value, box = $('wrapup');
+    if (!m) { box.hidden = true; return; }
+    box.hidden = false;
+    var inMonth = function (month, upTo) { return expenses.filter(function (x) { return x.date.slice(0, 7) === month && (!upTo || +x.date.slice(8, 10) <= upTo); }); };
+    var rows = inMonth(m), today = todayStr(), isNow = today.slice(0, 7) === m;
+    var dayNum = isNow ? +today.slice(8, 10) : 0, dim = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate();
+    var d0 = new Date(+m.slice(0, 4), +m.slice(5, 7) - 2, 1), prev = d0.getFullYear() + '-' + pad(d0.getMonth() + 1);
+    var prevRows = inMonth(prev, isNow ? dayNum : 0);
+    $('wuTitle').textContent = tr('{month} wrap-up', { month: monthLong(m) });
+    $('wuSub').textContent = isNow ? tr('so far · {n} days', { n: dayNum }) : '';
+    var list = $('wuList'), adv = $('wuAdvice'); list.textContent = ''; adv.textContent = '';
+    function fact(icon, text, cls) { var li = document.createElement('li'); if (cls) li.className = cls; li.textContent = icon + ' ' + text; list.appendChild(li); }
+    function tip(icon, text) { var p = document.createElement('p'); p.className = 'tip'; p.textContent = icon + ' ' + text; adv.appendChild(p); }
+    function backupNudge() {
+      var last = 0; try { last = +localStorage.getItem('basic_lastbackup') || 0; } catch (e) {}
+      if (expenses.length < 5) return;
+      if (!last) tip('💾', tr('You have not backed up yet. Your data lives only in this browser.'));
+      else { var days = Math.floor((Date.now() - last) / 864e5); if (days >= 30) tip('💾', tr('Last backup was {n} days ago.', { n: days })); }
+    }
+    if (!rows.length) { $('wuNums').textContent = tr('No spending logged for {m} yet', { m: monthName(m) }); backupNudge(); return; }
+    var spent = sumRaw(rows.filter(function (x) { return !isRefund(x); })), back = -sumRaw(rows.filter(isRefund)), net = sum(rows);
+    $('wuNums').textContent = tr('Spent {amount}', { amount: money.format(spent) }) + (back ? ' · ' + tr('Refunded {amount}', { amount: money.format(back) }) + ' · ' + tr('Net {amount}', { amount: money.format(net) }) : '');
+    var pace = isNow && dayNum >= 5 && dayNum < dim ? Math.round(net / dayNum * dim * 100) / 100 : 0;
 
+    // 1. against last month (same days when the month is still running)
+    var base = sum(prevRows);
+    if (base > 0) {
+      var diff = Math.round((net - base) * 100) / 100, pct = Math.round(Math.abs(diff) / base * 100) + '%', text;
+      if (!diff) text = tr('Same as {prev}', { prev: monthName(prev) });
+      else text = tr((diff > 0 ? '{diff} more than {prev}' : '{diff} less than {prev}') + (isNow ? ' at this point' : '') + ' ({pct})', { diff: money.format(Math.abs(diff)), prev: monthName(prev), pct: pct });
+      if (pace) text += tr(' — on pace for {pace}', { pace: money.format(pace) });
+      fact(diff > 0 ? '📈' : diff < 0 ? '📉' : '➖', text);
+    } else if (pace) fact('📈', tr('On pace for {pace} this month', { pace: money.format(pace) }));
+
+    // 2. the biggest category and how it sits against its budget
+    var cats = CATEGORIES.filter(function (c) { return byCat[c] > 0; }).sort(function (a, b) { return byCat[b] - byCat[a]; });
+    var gross = sum(cats.map(function (c) { return { amount: byCat[c] }; })), topCat = cats[0], topShare = 0;
+    if (topCat) {
+      topShare = Math.round(byCat[topCat] / gross * 100);
+      var line = tr('{cat} is {share} of spending: {amount}', { cat: catLabel(topCat), share: topShare + '%', amount: money.format(byCat[topCat]) }), bt = budgets[topCat];
+      if (bt > 0 && byCat[topCat] <= bt) line += byCat[topCat] >= bt * 0.8 ? tr(' · near its {budget} budget', { budget: money.format(bt) }) : tr(' · {amount} left in its budget', { amount: money.format(bt - byCat[topCat]) });
+      fact(iconOf(topCat) || '📊', line);
+    }
+
+    // 3. the shop you paid most
+    var shops = {}, bestShop = null;
+    rows.forEach(function (x) {
+      if (isRefund(x) || !x.note) return;
+      var k = plain(x.note); if (k.length < 2) return;
+      var sh = shops[k] = shops[k] || { sum: 0, n: 0, names: {} };
+      sh.sum += x.amount; sh.n++; sh.names[x.note] = (sh.names[x.note] || 0) + 1;
+      if (!bestShop || sh.sum > bestShop.sum) bestShop = sh;
+    });
+    if (bestShop && bestShop.sum >= spent * 0.15) {
+      var nm = Object.keys(bestShop.names).sort(function (a, b) { return bestShop.names[b] - bestShop.names[a]; })[0];
+      fact('🏪', bestShop.n > 1 ? tr('Top shop: {shop}, {amount} across {n} visits', { shop: nm, amount: money.format(bestShop.sum), n: bestShop.n }) : tr('Top shop: {shop}, {amount} in 1 visit', { shop: nm, amount: money.format(bestShop.sum) }));
+    }
+
+    // 4. anything over budget
+    var overs = CATEGORIES.filter(function (c) { return budgets[c] > 0 && byCat[c] > budgets[c]; }).sort(function (a, b) { return (byCat[b] - budgets[b]) - (byCat[a] - budgets[a]); });
+    overs.slice(0, 2).forEach(function (c) { fact('🚨', tr('{cat} is {amount} over its {budget} budget', { cat: catLabel(c), amount: money.format(byCat[c] - budgets[c]), budget: money.format(budgets[c]) }), 'bad'); });
+    if (overs.length > 2) fact('🚨', tr('{n} more categories over budget', { n: overs.length - 2 }), 'bad');
+    var tb = budgetTotal();
+    if (tb > 0 && net > tb) fact('🚨', tr('Total budget is {amount} over', { amount: money.format(net - tb) }), 'bad');
+
+    // 5. how you paid
+    var pm = {}; rows.forEach(function (x) { if (!isRefund(x)) methodParts(x).forEach(function (q) { pm[q.method] = (pm[q.method] || 0) + q.amount; }); });
+    var mk = Object.keys(pm).sort(function (a, b) { return pm[b] - pm[a]; });
+    if (mk.length > 1) fact('💳', tr('Most paid by {method} ({amount})', { method: tr(mk[0]), amount: money.format(pm[mk[0]]) }));
+
+    // advice: the sharpest two
+    var tips = [];
+    if (overs.length) tips.push(['✂️', tr('Trim {cat} next month ({amount} over), or raise its budget if that is realistic.', { cat: catLabel(overs[0]), amount: money.format(byCat[overs[0]] - budgets[overs[0]]) })]);
+    if (pace && tb > 0 && pace > tb) tips.push(['🎯', tr('At this pace you will finish at {pace}, {over} over your {budget} budget. Cutting about {perday} a day from now keeps you on it.',
+      { pace: money.format(pace), over: money.format(pace - tb), budget: money.format(tb), perday: money.format((pace - tb) / (dim - dayNum)) })]);
+    if (topCat && topShare >= 40 && byCat[topCat] >= 50 && !(budgets[topCat] > 0)) tips.push(['🧭', tr('{cat} is {share} of spending and has no budget. Set one in Monthly budgets so it cannot creep.', { cat: catLabel(topCat), share: topShare + '%' })]);
+    if (prevRows.length) {
+      var mover = null, jump = 0;
+      CATEGORIES.forEach(function (c) {
+        var pv = sum(prevRows.filter(function (x) { return x.category === c; })), j = byCat[c] - pv;
+        if (j >= 20 && (pv === 0 || j >= pv * 0.3) && j > jump) { jump = j; mover = { c: c, pv: pv }; }
+      });
+      if (mover) tips.push(['🔎', mover.pv > 0 ? tr('{cat} is up {jump} on {prev}. A one-off, or a new habit?', { cat: catLabel(mover.c), jump: money.format(jump), prev: monthName(prev) }) : tr('{cat} is new this month at {amount}. Worth keeping an eye on.', { cat: catLabel(mover.c), amount: money.format(byCat[mover.c]) })]);
+    }
+    if (bestShop && bestShop.n >= 3 && bestShop.sum >= 50) {
+      var nm2 = Object.keys(bestShop.names).sort(function (a, b) { return bestShop.names[b] - bestShop.names[a]; })[0];
+      tips.push(['🤝', tr('You paid {shop} {n} times, {amount} in total. Even a 5% supplier discount would save {save}.', { shop: nm2, n: bestShop.n, amount: money.format(bestShop.sum), save: money.format(bestShop.sum * 0.05) })]);
+    }
+    if (spent > 0 && back / spent >= 0.15) tips.push(['↩️', tr('Refunds are {pct} of spending. Check which supplier or item keeps coming back.', { pct: Math.round(back / spent * 100) + '%' })]);
+    tips.slice(0, 2).forEach(function (t) { tip(t[0], t[1]); });
+    if (!tips.length) tip('✅', tr('Nothing to flag. Spending looks steady.'));
+    backupNudge();
+  }
+  $('wuBackup').onclick = function () { $('backupBox').open = true; $('backupBox').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+
+  // ---- last 5 months (net spending, follows the dashboard's category filter) ----
+  function renderTrend() {
+    var m = $('month').value, dc = $('dashCat').value, svg = $('trend');
+    if (!m) return;
+    var months = [], y = +m.slice(0, 4), mo = +m.slice(5, 7);
+    for (var i = 4; i >= 0; i--) { var d = new Date(y, mo - 1 - i, 1); months.push(d.getFullYear() + '-' + pad(d.getMonth() + 1)); }
+    var vals = months.map(function (mm) {
+      return Math.max(0, sum(expenses.filter(function (x) { return x.date.slice(0, 7) === mm && (!dc || x.category === dc); })));
+    });
+    var max = Math.max.apply(null, vals.concat([1]));
+    svg.textContent = '';
+    function el(name, attrs, text) { var e = document.createElementNS(SVGNS, name); Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); }); if (text != null) e.textContent = text; svg.appendChild(e); return e; }
+    el('line', { x1: 10, y1: 100, x2: 290, y2: 100, stroke: 'var(--border)', 'stroke-width': 1 });
+    vals.forEach(function (v, i) {
+      var h = v / max * 70, x = 25 + i * 55, last = i === 4;
+      el('rect', { x: x, y: 100 - h, width: 32, height: Math.max(h, v > 0 ? 1 : 0), rx: 3, fill: last ? COLORS[1] : 'var(--track)' });
+      el('text', { x: x + 16, y: 95 - h, 'font-size': 10, 'text-anchor': 'middle', fill: 'var(--fg)' }, v > 0 ? '$' + Math.round(v) : '');
+      el('text', { x: x + 16, y: 116, 'font-size': 10, 'text-anchor': 'middle', fill: 'var(--muted)' }, monthName(months[i]));
+    });
+    var before = vals.slice(0, 4).filter(function (v) { return v > 0; });
+    var avg = before.length ? before.reduce(function (a, b) { return a + b; }, 0) / before.length : 0;
+    $('trendStatus').textContent = avg ? tr('{m} {cur} · avg {avg}', { m: monthName(m), cur: money.format(vals[4]), avg: money.format(avg) }) : '';
+    var diff = Math.round((vals[4] - avg) * 100) / 100;
+    $('trendNote').textContent = avg && diff ? tr(diff > 0 ? '{m} is {diff} above the average of the 4 months before' : '{m} is {diff} below the average of the 4 months before', { m: monthName(m), diff: money.format(Math.abs(diff)) }) : '';
+  }
   function renderList() {
     var rows = filtered(), ul = $('list');
     ul.textContent = '';
@@ -1594,7 +1990,7 @@
       var l1 = document.createElement('div'); l1.className = 'line1';
       l1.textContent = back ? '↩ ' + (x.note || tr('Refund')) : x.note || catText(x);
       var meta = document.createElement('div'); meta.className = 'meta';
-      meta.textContent = grouped[x.id] ? x.date : x.date + ' · ' + catText(x) + ' · ' + tr(x.method) +
+      meta.textContent = grouped[x.id] ? x.date : x.date + ' · ' + catText(x) + ' · ' + methodText(x) +
         (orig ? ' · ' + tr('Refund of {what}', { what: describe(orig) }) : '') +
         (refunded > 0 ? ' · ' + tr('{amount} refunded', { amount: money.format(refunded) }) : '');
       main.appendChild(l1); main.appendChild(meta);
