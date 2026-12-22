@@ -127,7 +127,7 @@
   #form > #delCat { flex: 0 0 auto; font-size: 12px; padding: 4px 8px; }
   #newCatRow { flex: 1 1 100%; display: flex; gap: 8px; align-items: center; }
   #newCatRow[hidden] { display: none; }
-  #newCatRow > input { flex: 1 1 auto; }
+  #newCatRow > input { flex: 1 1 0; min-width: 0; }
   #newCatRow > button { flex: 0 0 auto; }
   #newCatIcon { font-size: 20px; padding: 4px 10px; }
   #picker { width: 340px; }
@@ -146,7 +146,8 @@
   #form > #delMethod { flex: 0 0 auto; font-size: 12px; padding: 4px 8px; }
   #newMethRow { flex: 1 1 100%; display: flex; gap: 8px; align-items: center; }
   #newMethRow[hidden] { display: none; }
-  #newMethRow > input { flex: 1 1 auto; }
+  #newMethRow > input { flex: 1 1 0; min-width: 0; }
+  #newMethRow, #newCatRow { min-width: 0; }
   #newMethRow > button { flex: 0 0 auto; }
   #form.refunding #delMethod, #form.refunding #newMethRow { display: none !important; }
 </style>
