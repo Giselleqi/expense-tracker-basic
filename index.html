@@ -144,6 +144,10 @@
   #emojiGrid button { font-size: 22px; padding: 6px 0; line-height: 1.3; }
   #emojiGrid button[aria-pressed="true"] { outline: 2px solid var(--fg); }
   .pickbar { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+  .addcat { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 4px; }
+  .addcat input { flex: 1; min-width: 120px; }
+  .addcat[hidden] { display: none; }
+  .budget .name .del { border: 0; background: none; padding: 0 4px; font-size: 13px; color: var(--muted); cursor: pointer; }
   .hint { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
   #form .hint { flex: 1 1 100%; margin: 0; }
   textarea { width: 100%; background: var(--field); color: var(--fg); border: 1px solid var(--border); border-radius: 4px; padding: 8px; font: 14px ui-monospace, Menlo, monospace; margin-bottom: 8px; }
@@ -299,6 +303,14 @@
   </div>
   <h3 data-i18n="By category">By category</h3>
   <div id="budgets"></div>
+  <button type="button" id="bAddOpen" data-i18n="+ Add category">+ Add category</button>
+  <div class="addcat" id="bAddRow" hidden>
+    <button type="button" id="bAddIcon" title="Edit emoji" data-i18n-title="Edit emoji">⭐</button>
+    <input type="text" id="bAddName" maxlength="20" placeholder="Category name" data-i18n-ph="Category name" aria-label="Category name" data-i18n-aria="Category name">
+    <button type="button" id="bAddSave" data-i18n="Add">Add</button>
+    <button type="button" id="bAddCancel" data-i18n="Cancel">Cancel</button>
+  </div>
+  <p class="hint" id="bAddMsg" role="alert"></p>
   <p class="hint" id="unassigned"></p>
 </details>
 
@@ -392,7 +404,7 @@
     'Last 5 months': '近 5 个月', 'Net spending in the last 5 months': '近 5 个月的净支出',
     '{m} {cur} · avg {avg}': '{m} {cur} · 平均 {avg}', '{m} is {diff} above the average of the 4 months before': '{m}比之前 4 个月的平均值高 {diff}',
     '{m} is {diff} below the average of the 4 months before': '{m}比之前 4 个月的平均值低 {diff}',
-    'Rename {c}': '重命名 {c}', 'Category name': '类别名称', 'Original name': '恢复原名',
+    'Rename {c}': '重命名 {c}', '+ Add category': '+ 添加类别', 'Remove {c}': '删除 {c}', 'Category name': '类别名称', 'Original name': '恢复原名',
     'Could not save the new name — browser storage is blocked.': '无法保存新名称——浏览器存储被禁用。',
     '✂ Split payment': '✂ 拆分付款', 'Use one payment method': '改用单一付款方式',
     'Total {amount} · must add up': '总额 {amount} · 必须相加一致', 'Add up to {total} (now {now})': '合计须为 {total}（现为 {now}）',
@@ -547,7 +559,7 @@
   // a built-in category can be shown under a name you prefer (the stored name never changes)
   try {
     var savedNames = JSON.parse(localStorage.getItem('basic_catnames')) || {};
-    BUILTIN.forEach(function (c) { if (c !== 'Other' && typeof savedNames[c] === 'string' && savedNames[c].trim()) catAlias[c] = savedNames[c].trim().slice(0, 20); });
+    BUILTIN.forEach(function (c) { if (typeof savedNames[c] === 'string' && savedNames[c].trim()) catAlias[c] = savedNames[c].trim().slice(0, 20); });
   } catch (e) {}
   function catLabel(c) { return catAlias[c] || tr(c); }   // what the screen shows
   function catName(c) { return catAlias[c] || c; }        // what exports show
@@ -556,7 +568,7 @@
   // an expense in 'Other' can carry its own name; stored data keeps category 'Other' plus label
   function catText(x) { return x.label ? (iconOf(x.category) ? iconOf(x.category) + ' ' : '') + x.label : withIcon(x.category); }
   function catPlain(x) { return x.label ? x.category + ': ' + x.label : x.category; }
-  function catShown(x) { return x.label ? x.category + ': ' + x.label : catName(x.category); }
+  function catShown(x) { return x.label ? catName(x.category) + ': ' + x.label : catName(x.category); }
   var METHODS = ['Cash', 'Credit card', 'Debit card', 'Bank transfer', 'Mobile pay'];
   // payment methods the user typed in, saved under basic_methods
   var BUILTIN_METHODS = METHODS.slice(), customMethods = [], MAX_METHODS = 12, NEWM = '__newm__';
@@ -781,7 +793,7 @@
     $('delCat').textContent = '✕ ' + tr('Remove category');
     $('newCatIcon').textContent = newIcon; $('newCatIcon').title = tr('Edit emoji');
     if (adding) { $('otherLabel').hidden = true; $('newCatName').focus(); return; }
-    var canRename = CATEGORIES.indexOf(c) >= 0 && c !== 'Other';
+    var canRename = CATEGORIES.indexOf(c) >= 0;
     $('renameBtn').hidden = !canRename; $('renameBtn').title = canRename ? tr('Rename {c}', { c: catLabel(c) }) : '';
     if (!canRename || $('renameCatRow').hidden === false && renamingCat !== c) closeRename();
     $('emojiBtn').textContent = '🙂';
@@ -813,7 +825,7 @@
   function closeRename() { $('renameCatRow').hidden = true; renamingCat = null; }
   function openRename() {
     var c = $('category').value;
-    if (CATEGORIES.indexOf(c) < 0 || c === 'Other') return;
+    if (CATEGORIES.indexOf(c) < 0) return;
     renamingCat = c;
     $('renameCatName').value = BUILTIN.indexOf(c) >= 0 ? catLabel(c) : c;
     $('resetCatName').hidden = !catAlias[c];
@@ -927,6 +939,27 @@
   $('newCatName').onkeydown = function (e) {
     if (e.key === 'Enter') { e.preventDefault(); $('addCat').onclick(); }
     else if (e.key === 'Escape') { e.preventDefault(); $('cancelCat').onclick(); }
+  };
+  // ---- add a category from the Budget section ----
+  var bIcon = '⭐';
+  function bClose() { $('bAddRow').hidden = true; $('bAddOpen').hidden = false; $('bAddName').value = ''; bIcon = '⭐'; $('bAddIcon').textContent = bIcon; $('bAddMsg').textContent = ''; }
+  $('bAddOpen').onclick = function () { $('bAddRow').hidden = false; $('bAddOpen').hidden = true; $('bAddName').focus(); };
+  $('bAddCancel').onclick = bClose;
+  $('bAddIcon').onclick = function () {
+    pickEmoji(tr('Choose an emoji for the new category'), bIcon,
+      function (emoji) { bIcon = emoji; $('bAddIcon').textContent = emoji; $('picker').close(); },
+      function () { bIcon = '⭐'; $('bAddIcon').textContent = bIcon; $('picker').close(); });
+  };
+  $('bAddSave').onclick = function () {
+    var name = cleanCatName($('bAddName').value), problem = catProblem(name);
+    if (problem) { $('bAddMsg').textContent = tr(problem); return; }
+    addCat(name, bIcon);
+    if (!saveCats()) { CATEGORIES.pop(); customCats.pop(); delete ICONS[name]; $('bAddMsg').textContent = tr('Could not save the category — browser storage is blocked.'); return; }
+    bClose(); rebuildCategorySelects(); refreshIcons(); render();
+  };
+  $('bAddName').onkeydown = function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); $('bAddSave').onclick(); }
+    else if (e.key === 'Escape') { e.preventDefault(); bClose(); }
   };
   $('emojiBtn').onclick = openPicker;
   $('category').addEventListener('change', updateEmojiBtn);
@@ -1458,7 +1491,7 @@
       if (section === 'PAYMENT METHODS') { adoptMethod(line); return; }
       if (section === 'CATEGORY NAMES') {
         var bc = pick(BUILTIN, p[0]), bn = cleanCatName(p.slice(1).join(','));
-        if (bc && bc !== 'Other' && bn && !catProblem(bn, bc)) { catAlias[bc] = bn; out.renamed = true; } else out.bad.push(line);
+        if (bc && bn && !catProblem(bn, bc)) { catAlias[bc] = bn; out.renamed = true; } else out.bad.push(line);
         return;
       }
       if (section === 'CATEGORIES') {
@@ -1550,7 +1583,7 @@
       if (!data || data.app !== 'expense-tracker' || !Array.isArray(data.expenses)) { noteText('That is not an expense backup file.'); return; }
       var list = [], skipped = 0;
       if (data.catNames && typeof data.catNames === 'object') {
-        BUILTIN.forEach(function (c) { var n = cleanCatName(data.catNames[c]); if (c !== 'Other' && n && !catProblem(n, c)) catAlias[c] = n; });
+        BUILTIN.forEach(function (c) { var n = cleanCatName(data.catNames[c]); if (n && !catProblem(n, c)) catAlias[c] = n; });
         saveCatNames(); rebuildCategorySelects();
       }
       if (Array.isArray(data.methods)) data.methods.forEach(function (m) { if (typeof m === 'string') adoptMethod(m); });
@@ -1729,7 +1762,7 @@
     CATEGORIES.forEach(function (c) {
       var row = document.createElement('div'); row.className = 'budget'; row.dataset.cat = c;
       var name = document.createElement('div'); name.className = 'name'; name.textContent = withIcon(c);
-      if (c !== 'Other') {
+      {
         var ren = document.createElement('button'); ren.type = 'button'; ren.className = 'ren'; ren.textContent = '✎';
         ren.title = tr('Rename {c}', { c: catLabel(c) }); ren.setAttribute('aria-label', ren.title);
         ren.onclick = function () {
@@ -1740,6 +1773,12 @@
           afterRename($('category').value === c && BUILTIN.indexOf(c) < 0 ? cleanCatName(v) : null);
         };
         name.appendChild(ren);
+      }
+      if (BUILTIN.indexOf(c) < 0) {
+        var del = document.createElement('button'); del.type = 'button'; del.className = 'del'; del.textContent = '✕';
+        del.title = tr('Remove {c}', { c: c }); del.setAttribute('aria-label', del.title);
+        del.onclick = function () { removeCat(c); };
+        name.appendChild(del);
       }
       var meter = document.createElement('div'); meter.className = 'meter'; meter.appendChild(document.createElement('div'));
       var detail = document.createElement('div'); detail.className = 'detail';
