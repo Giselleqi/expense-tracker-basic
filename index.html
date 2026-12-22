@@ -185,6 +185,10 @@
   #wuList .bad { color: var(--over); }
   #wuAdvice .tip { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--border); font-size: 15px; }
   #wrapup .row { margin-top: 12px; }
+  #wrapup .more { display: none; }
+  #wrapup.open li.more, #wrapup.open p.more { display: block; }
+  #wuMore { display: block; margin-top: 10px; }
+  #wuMore[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -332,6 +336,7 @@
   <div id="wuNums"></div>
   <ul id="wuList"></ul>
   <div id="wuAdvice"></div>
+  <button type="button" id="wuMore" class="linkbtn" hidden></button>
   <div class="row"><button type="button" id="wuBackup" data-i18n="Back up now">Back up now</button></div>
 </section>
 
@@ -372,7 +377,7 @@
     'You paid {shop} {n} times, {amount} in total. Even a 5% supplier discount would save {save}.': '你向 {shop} 付款 {n} 次，共 {amount}。哪怕争取 5% 折扣也能省 {save}。',
     'Refunds are {pct} of spending. Check which supplier or item keeps coming back.': '退款占支出的 {pct}。看看是哪家供应商或哪样东西总被退。',
     'Nothing to flag. Spending looks steady.': '没有需要留意的地方，支出平稳。',
-    'You have not backed up yet. Your data lives only in this browser.': '你还没有备份过。数据只保存在这个浏览器里。', 'Last backup was {n} days ago.': '上次备份是 {n} 天前。', 'Back up now': '立即备份',
+    'You have not backed up yet. Your data lives only in this browser.': '你还没有备份过。数据只保存在这个浏览器里。', 'Last backup was {n} days ago.': '上次备份是 {n} 天前。', 'Back up now': '立即备份', 'Show more': '显示更多', 'Show less': '收起',
     'Search note, category, amount…': '搜索备注、类别、金额…', 'Search': '搜索', 'Export ▾': '导出 ▾', 'Copy for Sheets': '复制到表格', 'Download CSV file': '下载 CSV 文件',
     'Copied {n} rows. Open Google Sheets, tap a cell and paste.': '已复制 {n} 行。打开 Google 表格，点一个单元格并粘贴。',
     'Could not copy. Use Download CSV file instead.': '无法复制。请改用“下载 CSV 文件”。',
@@ -1847,15 +1852,33 @@
     $('wuTitle').textContent = tr('{month} wrap-up', { month: monthLong(m) });
     $('wuSub').textContent = isNow ? tr('so far · {n} days', { n: dayNum }) : '';
     var list = $('wuList'), adv = $('wuAdvice'); list.textContent = ''; adv.textContent = '';
-    function fact(icon, text, cls) { var li = document.createElement('li'); if (cls) li.className = cls; li.textContent = icon + ' ' + text; list.appendChild(li); }
-    function tip(icon, text) { var p = document.createElement('p'); p.className = 'tip'; p.textContent = icon + ' ' + text; adv.appendChild(p); }
+    var factList = [], tipList = [];
+    function fact(icon, text, cls) { factList.push({ icon: icon, text: text, cls: cls || '' }); }
+    function tip(icon, text, always) { tipList.push({ icon: icon, text: text, always: !!always }); }
+    // shows the over-budget lines, about three facts, the sharpest tip and the backup reminder; "Show more" opens the rest
+    function flush() {
+      var bad = factList.filter(function (f) { return f.cls === 'bad'; }).length, normalShown = Math.max(2, 3 - bad), seen = 0, hidden = 0, firstTip = true;
+      factList.forEach(function (f) {
+        var li = document.createElement('li'); if (f.cls) li.className = f.cls;
+        li.textContent = f.icon + ' ' + f.text;
+        if (f.cls !== 'bad' && ++seen > normalShown) { li.className += ' more'; hidden++; }
+        list.appendChild(li);
+      });
+      tipList.forEach(function (t) {
+        var p = document.createElement('p'); p.className = 'tip'; p.textContent = t.icon + ' ' + t.text;
+        if (!t.always) { if (firstTip) firstTip = false; else { p.className += ' more'; hidden++; } }
+        adv.appendChild(p);
+      });
+      $('wuMore').hidden = !hidden;
+      $('wuMore').textContent = tr(box.classList.contains('open') ? 'Show less' : 'Show more');
+    }
     function backupNudge() {
       var last = 0; try { last = +localStorage.getItem('basic_lastbackup') || 0; } catch (e) {}
       if (expenses.length < 5) return;
-      if (!last) tip('💾', tr('You have not backed up yet. Your data lives only in this browser.'));
-      else { var days = Math.floor((Date.now() - last) / 864e5); if (days >= 30) tip('💾', tr('Last backup was {n} days ago.', { n: days })); }
+      if (!last) tip('💾', tr('You have not backed up yet. Your data lives only in this browser.'), true);
+      else { var days = Math.floor((Date.now() - last) / 864e5); if (days >= 30) tip('💾', tr('Last backup was {n} days ago.', { n: days }), true); }
     }
-    if (!rows.length) { $('wuNums').textContent = tr('No spending logged for {m} yet', { m: monthName(m) }); backupNudge(); return; }
+    if (!rows.length) { $('wuNums').textContent = tr('No spending logged for {m} yet', { m: monthName(m) }); backupNudge(); flush(); return; }
     var spent = sumRaw(rows.filter(function (x) { return !isRefund(x); })), back = -sumRaw(rows.filter(isRefund)), net = sum(rows);
     $('wuNums').textContent = tr('Spent {amount}', { amount: money.format(spent) }) + (back ? ' · ' + tr('Refunded {amount}', { amount: money.format(back) }) + ' · ' + tr('Net {amount}', { amount: money.format(net) }) : '');
     var pace = isNow && dayNum >= 5 && dayNum < dim ? Math.round(net / dayNum * dim * 100) / 100 : 0;
@@ -1925,10 +1948,12 @@
       tips.push(['🤝', tr('You paid {shop} {n} times, {amount} in total. Even a 5% supplier discount would save {save}.', { shop: nm2, n: bestShop.n, amount: money.format(bestShop.sum), save: money.format(bestShop.sum * 0.05) })]);
     }
     if (spent > 0 && back / spent >= 0.15) tips.push(['↩️', tr('Refunds are {pct} of spending. Check which supplier or item keeps coming back.', { pct: Math.round(back / spent * 100) + '%' })]);
-    tips.slice(0, 2).forEach(function (t) { tip(t[0], t[1]); });
+    tips.forEach(function (t) { tip(t[0], t[1]); });
     if (!tips.length) tip('✅', tr('Nothing to flag. Spending looks steady.'));
     backupNudge();
+    flush();
   }
+  $('wuMore').onclick = function () { $('wrapup').classList.toggle('open'); $('wuMore').textContent = tr($('wrapup').classList.contains('open') ? 'Show less' : 'Show more'); };
   $('wuBackup').onclick = function () { $('backupBox').open = true; $('backupBox').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 
   // ---- last 5 months (net spending, follows the dashboard's category filter) ----
